@@ -33,12 +33,13 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, sky: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
   scaleTarget: 1,
   selected: 'Sun',
+  view: 'space',      // or 'earth': the sky from a place on Earth (setView)
 };
 
 // ---------------------------------------------------------------- renderer and scene
@@ -629,72 +630,81 @@ function frame(now) {
   stars.setGlare(glare.on ? 0.75 * glare.vis * glare.halo : 0, glare.dir);
 
   renderer.clear();
-  backdrop.render(renderer);
-  stars.render(renderer, camera, renderer.getPixelRatio());
-  renderer.clearDepth();
-  renderer.render(scene, camera);
-  glare.render(renderer);
+  if (state.view === 'space') {
+    backdrop.render(renderer);
+    stars.render(renderer, camera, renderer.getPixelRatio());
+    renderer.clearDepth();
+    renderer.render(scene, camera);
+    glare.render(renderer);
+  }
   renderSky();
 
   if (hudDirty || now - lastHud > 125) { lastHud = now; hudDirty = false; updateHud(); }
 }
 
 // ---------------------------------------------------------------- the view from Earth
+// state.view: 'space' (the 3D view) or 'earth' (the sky from a place, over the whole screen)
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = az => COMPASS[Math.round(az / 45) % 8];
-function skyShown() { return state.show.sky && !hud.hidden && !!$('sky').offsetParent; }
 let skyNoteAt = 0;
+// the pin on the 3D Earth is kept where the place is in both views; the sky is drawn in the second
 function renderSky() {
-  if ($('sky').hidden === state.show.sky) $('sky').hidden = !state.show.sky;
-  const on = skyShown();
-  sky.pin.visible = on && bodies.views.Earth.group.visible;
-  if (!on) return;
   sky.update(state.simMs, bodies.views.Moon.orient.quaternion);
   sky.placePin(bodies.views.Earth.group.position, bodies.views.Earth.R);
-  const cr = renderer.domElement.getBoundingClientRect(), vr = $('skyView').getBoundingClientRect();
-  const r = { x: vr.left - cr.left, y: vr.top - cr.top, w: vr.width, h: vr.height };
+  sky.pin.visible = state.view === 'space' && bodies.views.Earth.group.visible;
+  if (state.view !== 'earth') return;
+  const cr = renderer.domElement.getBoundingClientRect(), r = { x: 0, y: 0, w: cr.width, h: cr.height };
   if (r.w < 2 || r.h < 2) return;
+  // the sky's free band: under the view bar, over the time controls (on phones the bar is over them too)
+  const ctl = document.querySelector('.timectl').getBoundingClientRect(), vb = $('viewbar').getBoundingClientRect();
+  let bottom = ctl.top - cr.top, top = 0;
+  if (vb.top - cr.top > r.h / 2) bottom = Math.min(bottom, vb.top - cr.top); else top = vb.bottom - cr.top;
+  top = Math.max(top, document.querySelector('header.time .date-row').getBoundingClientRect().bottom - cr.top);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  sky.frame = { hor: clamp(2 * (bottom - 40) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
-  // the compass points and the Sun's and the Moon's names, where they are in the panel
   const put = (el, v, dy = 0) => {
-    const p = v && sky.project(v, r), inside = p && p[0] > -20 && p[0] < r.w + 20 && p[1] > -10 && p[1] < r.h + 10;
+    const p = v && sky.project(v, r), inside = p && p[0] > -40 && p[0] < r.w + 40 && p[1] > -20 && p[1] < r.h + 20;
     el.style.display = inside ? '' : 'none';
     if (inside) el.style.transform = `translate(${p[0].toFixed(1)}px, ${(p[1] + dy).toFixed(1)}px) translate(-50%, -50%)`;
   };
-  for (const el of document.querySelectorAll('[data-az]')) put(el, sky.dir(0, +el.dataset.az), 9);
-  const off = (deg) => 0.6 * deg / sky.fov * r.h + 10;
-  put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, off(7));
-  put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, off(6));
-  // the caption, a few times a second
+  for (const el of document.querySelectorAll('[data-az]')) put(el, sky.dir(0, +el.dataset.az), 14);
+  const below = deg => 0.6 * deg / sky.fov * r.h + 14;
+  put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(10));
+  put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(8));
   const now = performance.now();
   if (now - skyNoteAt < 200) return;
   skyNoteAt = now;
   const p = PLACES[sky.place], when = new Intl.DateTimeFormat('en-GB', { timeZone: p.tz, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(state.simMs));
   const up = sky.moonAlt >= 0 ? `${Math.round(sky.moonAlt)}° up in the ${compass(sky.moonAz)}` : 'below the horizon';
-  $('skyNote').textContent = `${phaseName(sky.phase)}, ${Math.round(sky.lit * 100)}% lit · ${up}`;
+  $('skyNote').textContent = `Moon: ${phaseName(sky.phase).toLowerCase()}, ${Math.round(sky.lit * 100)}% lit · ${up}`;
   $('skyWhen').textContent = `${when} in ${sky.place}`;
 }
+function setView(v) {
+  state.view = v;
+  const earth = v === 'earth';
+  $('app').classList.toggle('earth-view', earth);
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('skyNoteBox').hidden = !earth;
+  paintSky();
+}
 function paintSky() {
+  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-checked', b.dataset.view === state.view);
   for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-checked', b.dataset.place === sky.place);
   $('skyFollow').setAttribute('aria-pressed', sky.az === null);
   skyNoteAt = 0; hudBoxes = null; wake();
 }
 function wireSky() {
+  for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => setView(b.dataset.view));
   for (const b of document.querySelectorAll('[data-place]')) b.addEventListener('click', () => {
     sky.place = b.dataset.place;
     try { localStorage.setItem('solarSystem.place', sky.place); } catch {}
     paintSky();
   });
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
-  $('skyBig').addEventListener('click', () => {
-    const big = $('sky').classList.toggle('big');
-    $('skyBig').setAttribute('aria-pressed', big); paintSky();
-  });
   // drag to look around (the view then stops following the Moon), wheel or pinch to zoom
   const v = $('skyView'), pts = new Map();
-  let pinch = 0;
-  v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+  v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
   v.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
     if (!p) return;
@@ -702,20 +712,20 @@ function wireSky() {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
       p[0] = e.clientX; p[1] = e.clientY;
       const [c, d] = [...pts.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
-      if (pinch && d0 > 0) sky.fov = Math.min(110, Math.max(20, sky.fov * d0 / d1));
-      pinch = 1; wake(); return;
+      if (d0 > 0 && d1 > 0) sky.fov = Math.min(110, Math.max(15, sky.fov * d0 / d1));
+      wake(); return;
     }
     const k = sky.fov / v.clientHeight, dx = e.clientX - p[0], dy = e.clientY - p[1];
     if (sky.az === null && Math.hypot(dx, dy) < 4) return;
-    if (sky.az === null) { sky.az = sky.facing; paintSky(); }
+    if (sky.az === null) { sky.az = sky.facing; sky.alt = sky.followAlt(); paintSky(); }
     sky.az = ((sky.az - dx * k) % 360 + 360) % 360;
     sky.alt = Math.min(85, Math.max(-15, sky.alt + dy * k));
     p[0] = e.clientX; p[1] = e.clientY; wake();
   });
   for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, e => pts.delete(e.pointerId));
-  v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(20, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
+  v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(15, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
   try { const p = localStorage.getItem('solarSystem.place'); if (PLACES[p]) sky.place = p; } catch {}
-  paintSky();
+  setView('space');
 }
 
 // a moon's label is worth showing once it separates from its planet on screen
@@ -1345,6 +1355,7 @@ function wire() {
       case ']': stepSpeed(1); break;
       case 'r': case 'R': setReverse(state.dir > 0); break;
       case 'h': case 'H': hud.toggle(true); break;
+      case 'v': case 'V': setView(state.view === 'space' ? 'earth' : 'space'); break;
       case 'n': case 'N': setTime(Date.now()); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Backspace': goOut(); break;

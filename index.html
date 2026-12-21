@@ -13,6 +13,22 @@
 <div id="app">
   <div id="stage" aria-label="3D view of the Sun, Earth and Moon. Hold the scroll wheel to turn the view, drag to move it, scroll to zoom." role="img"></div>
   <div id="labels"><div class="hover-ring" id="hoverRing"></div></div>
+  <!-- the view from Earth, over the whole screen when chosen (sky.js draws the sky into the canvas
+       underneath; this layer takes the drags and holds the compass points' and bodies' names) -->
+  <div class="sky-view" id="skyView" hidden role="img" aria-label="The sky from the chosen place. Drag to look around, scroll or pinch to zoom.">
+    <span class="sky-lbl" data-az="0">N</span><span class="sky-lbl minor" data-az="45">NE</span><span class="sky-lbl" data-az="90">E</span><span class="sky-lbl minor" data-az="135">SE</span>
+    <span class="sky-lbl" data-az="180">S</span><span class="sky-lbl minor" data-az="225">SW</span><span class="sky-lbl" data-az="270">W</span><span class="sky-lbl minor" data-az="315">NW</span>
+    <span class="sky-lbl body" id="skyMoonLbl">Moon</span><span class="sky-lbl body" id="skySunLbl">Sun</span>
+  </div>
+  <!-- which view: space, or the sky from a place on Earth (V); with the places and Follow Moon in the second -->
+  <div class="viewbar" id="viewbar" data-hud>
+    <div class="seg" role="radiogroup" aria-label="View"><button type="button" role="radio" data-view="space">Space</button><button type="button" role="radio" data-view="earth">From Earth</button></div>
+    <div class="viewbar-row" id="placeRow" hidden>
+      <div class="seg" role="radiogroup" aria-label="Place"><button type="button" role="radio" data-place="Cape Town">Cape Town</button><button type="button" role="radio" data-place="Nairobi">Nairobi</button><button type="button" role="radio" data-place="Reno">Reno</button></div>
+      <button type="button" class="btn" id="skyFollow" aria-pressed="true" title="Turn to the Moon and follow it">Follow Moon</button>
+    </div>
+    <div class="sky-note" id="skyNoteBox" hidden><div id="skyNote"></div><div class="sky-when" id="skyWhen"></div></div>
+  </div>
   <!-- the info card: the selected body's description in a speech bubble, beside it in a close look
        (card.js draws the outline with its tail; main.js places it and fades it in and out) -->
   <aside class="card off" id="card" aria-label="About the Sun">
@@ -71,7 +87,6 @@
         <button type="button" class="check" role="checkbox" data-toggle="stars" aria-checked="true">Stars<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="milkyWay" aria-checked="true">Milky Way<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true">Cities<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="sky" aria-checked="true">Sky view<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="lock" aria-checked="true">Lock<i></i></button>
         <h2 class="sub">Constellations</h2>
         <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Boundaries<i></i></button>
@@ -96,23 +111,6 @@
     <dl class="facts" id="facts"></dl>
     <details id="more"><summary></summary><dl class="facts" id="moreFacts"></dl></details>
     <div class="note" id="infoNote"></div>
-    </div>
-  </section>
-
-  <!-- the view from Earth: the sky above a chosen place (sky.js draws it into #skyView's rectangle of
-       the canvas; the panel's own background covers only its heading and caption) -->
-  <section class="sky" id="sky" data-hud aria-label="View from Earth">
-    <div class="sky-head">
-      <div class="seg" role="radiogroup" aria-label="Place"><button type="button" role="radio" data-place="Cape Town">Cape Town</button><button type="button" role="radio" data-place="Nairobi">Nairobi</button><button type="button" role="radio" data-place="Reno">Reno</button></div>
-      <button type="button" class="btn icon" id="skyBig" aria-pressed="false" title="Larger or smaller" aria-label="Make the view from Earth larger"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
-    </div>
-    <div class="sky-view" id="skyView" role="img" aria-label="The sky from the chosen place. Drag to look around, scroll or pinch to zoom.">
-      <span class="sky-lbl" data-az="0">N</span><span class="sky-lbl" data-az="90">E</span><span class="sky-lbl" data-az="180">S</span><span class="sky-lbl" data-az="270">W</span>
-      <span class="sky-lbl body" id="skyMoonLbl">Moon</span><span class="sky-lbl body" id="skySunLbl">Sun</span>
-    </div>
-    <div class="sky-foot">
-      <div><div id="skyNote"></div><div class="sky-when" id="skyWhen"></div></div>
-      <button type="button" class="btn" id="skyFollow" aria-pressed="true" title="Turn to the Moon and follow it">Follow Moon</button>
     </div>
   </section>
 
@@ -172,7 +170,7 @@
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
       <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, the spin axis, the stars, the Milky Way, the constellations’ boundaries and lines, and Earth’s city lights on and off, and set <b>Lock</b>. Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
-      <li><b>View from Earth.</b> The panel at the left shows the sky from Cape Town, Nairobi or Reno at the time on the clock, with the Moon at its true phase and tilt; the gold pin on Earth marks the place and the way you face. It follows the Moon until you drag it to look elsewhere (<b>Follow Moon</b> turns back to it); scroll or pinch to zoom, and the arrows make it larger. The Sun and the Moon are drawn about 20 times larger than they look, so the phase can be seen. <b>Sky view</b> in the settings hides it.</li>
+      <li><b>View from Earth.</b> <b>From Earth</b> at the top (or <kbd>V</kbd>) fills the screen with the sky over Cape Town, Nairobi or Reno at the time on the clock, with the Moon at its true phase and tilt; <b>Space</b> goes back. The gold pin on the 3D Earth marks the place and the way you face. The sky follows the Moon until you drag to look elsewhere (<b>Follow Moon</b> turns back to it); scroll or pinch to zoom. The Sun and the Moon are drawn about 20 times larger than they look, so the phase can be seen.</li>
       <li><b>Step through time.</b> The − and + buttons under the speed slider move the clock back or forward by one hour, one day or one calendar month. Pause first to compare one moment with the next. A calendar month is a day or two longer than the Moon’s 29.5-day cycle of phases, so the phase shifts a little with each month.</li>
       <li><b>Hide the interface</b> with the eye beside the clock’s time zone to see only the sky; click or tap empty space to bring it back. Turning, zooming and choosing bodies keep working meanwhile.</li>
     </ul>
@@ -182,6 +180,7 @@
       <dt><kbd>R</kbd></dt><dd>reverse time</dd>
       <dt><kbd>N</kbd></dt><dd>now</dd>
       <dt><kbd>T</kbd></dt><dd>overview ↔ real scale</dd>
+      <dt><kbd>V</kbd></dt><dd>space ↔ view from Earth</dd>
       <dt><kbd>H</kbd></dt><dd>hide / show the interface</dd>
       <dt><kbd>Backspace</kbd></dt><dd>one view out</dd>
       <dt><kbd>Esc</kbd></dt><dd>Earth’s whole orbit</dd>

@@ -116,6 +116,16 @@ export class SkyView {
 
   get facing() { return this.az ?? this.moonAz; }
 
+  // How high the view's centre is while following the Moon: low enough that the horizon is in the
+  // upper two thirds of the screen, clear of the controls at the bottom, unless the Moon is so high
+  // that it would then be off the top; then the Moon stays a little above the centre.
+  // frame.hor: where the horizon may come lowest, frame.top: where the Moon may come highest, both as
+  // fractions of the half-height from the centre (set from the panels in main.js)
+  followAlt() {
+    const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 };
+    return Math.max(Math.atan(f.hor * t) / RAD, this.moonAlt - Math.atan(f.top * t) / RAD);
+  }
+
   /** work out the local frame and where the Sun and the Moon are, for instant `ms` */
   update(ms, moonQuat) {
     const p = PLACES[this.place], t = A.MakeTime(new Date(ms)), o = new A.Observer(p.lat, p.lon, 0);
@@ -160,7 +170,7 @@ export class SkyView {
     const cam = this.camera;
     cam.fov = this.fov; cam.aspect = r.w / r.h; cam.updateProjectionMatrix();
     cam.position.set(0, 0, 0); cam.up.copy(this.zen);
-    cam.lookAt(this.dir(this.alt, this.facing)); cam.updateMatrixWorld();
+    cam.lookAt(this.dir(this.az === null ? this.followAlt() : this.alt, this.facing)); cam.updateMatrixWorld();
     this.quadU.uM.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
     // daylight: full above the horizon, gone once the Sun is 12° below (nautical twilight's end)
     const day = THREE.MathUtils.smoothstep(this.sunAlt, -12, 2);
