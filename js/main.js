@@ -33,7 +33,7 @@ const state = {
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
   show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, glare: true, cities: true },
-  info: 'card',      // Body info in the settings: 'card', 'panel' or 'none' (kept across reloads too)
+  info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
   scaleTarget: 1,
@@ -1106,9 +1106,6 @@ function restoreSettings() {
     if (v && typeof v === 'object') {
       // only switches that still exist, so a renamed or removed one falls back to its default
       if (v.show) for (const k of Object.keys(state.show)) if (typeof v.show[k] === 'boolean') state.show[k] = v.show[k];
-      // (the Info card switch that came before Body info, off: the panel)
-      if (['card', 'panel', 'none'].includes(v.info)) state.info = v.info;
-      else if (v.show && v.show.cards === false) state.info = 'panel';
       if (typeof v.lock === 'boolean') view.lock = v.lock;
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
