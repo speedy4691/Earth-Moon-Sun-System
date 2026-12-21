@@ -180,12 +180,24 @@ export class Stars {
   /** dim the sky for the Sun's glare: amount 0..1, direction of the Sun (world) */
   setGlare(amount, dir) { this.glare.uDim.value = amount; this.glare.uSunDir.value.copy(dir); }
 
-  render(renderer, mainCamera, pixelRatio) {
+  /** the same sky for the view from Earth: camera `cam`, a viewport `height` px high, and `night` 0
+   *  (daylight: no stars) to 1 (dark sky); the constellations stay, as a guide */
+  renderSky(renderer, cam, height, night) {
+    const sg = this.uniforms?.uGain.value, mg = this.sky.material.uniforms.uGain.value, dim = this.glare.uDim.value;
+    if (this.uniforms) this.uniforms.uGain.value = night;
+    this.sky.material.uniforms.uGain.value = mg * night * night;
+    this.glare.uDim.value = 0;
+    this.render(renderer, cam, renderer.getPixelRatio(), height);
+    if (this.uniforms) this.uniforms.uGain.value = sg;
+    this.sky.material.uniforms.uGain.value = mg; this.glare.uDim.value = dim;
+  }
+
+  render(renderer, mainCamera, pixelRatio, height = renderer.domElement.clientHeight) {
     if (!this.showStars && !this.showMilkyWay && !this.showBoundaries && !this.showFigures) return;
     if (this.points) this.points.visible = this.showStars;
     this.sky.visible = this.showMilkyWay;
     this.constellations.show(this.showBoundaries, this.showFigures);
-    this.constellations.resize(mainCamera.fov, renderer.domElement.clientHeight);
+    this.constellations.resize(mainCamera.fov, height);
     this.camera.quaternion.copy(mainCamera.quaternion);
     // the same projection as the main camera, including its view offset (see main.js)
     const v = mainCamera.view && mainCamera.view.enabled ? mainCamera.view : null, off = v ? v.offsetY / v.fullHeight : 0;

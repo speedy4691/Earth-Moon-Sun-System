@@ -21,6 +21,7 @@ made or endorsed by the original author.
 - The official constellation boundaries, the constellations' stick figures and their names are drawn on
   the sky, the boundaries on the Sun's path in gold. Each can be switched off in the settings.
 - In the overview, Earth's and the Moon's orbits are drawn more elliptical (`SPREAD` in `js/scene/scale.js`).
+- A panel shows the view from Earth (Cape Town, Nairobi or Reno), with a pin on the 3D Earth (`js/scene/sky.js`).
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.

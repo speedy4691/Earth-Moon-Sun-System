@@ -1,0 +1,189 @@
+// The view from Earth: the sky above a place on Earth's surface, at the instant on the clock, drawn
+// into a panel of the same canvas (scissored), with a pin on the 3D Earth marking the place and the
+// way the observer faces.
+//
+// The local frame comes from Astronomy Engine (Rotation_HOR_EQJ: x north, y west, z up). The Sun and
+// the Moon are placed as seen from the place itself (topocentric), and the stars, the Milky Way and
+// the constellations are those of the main view, drawn again with this view's camera. Refraction is
+// left out. The Sun and the Moon are drawn larger than they are (MOON_DEG, SUN_DEG across, against
+// half a degree), so that the Moon's phase can be read; the Moon is lit from the Sun's true direction
+// and turned as it really is, so the phase, the tilt of its lit side and the face it shows are right.
+
+import * as THREE from '../../vendor/three.min.js';
+import { A, eqjToEcl } from '../astro/ephemeris.js';
+import { toScene } from './scale.js';
+
+export const PLACES = {
+  'Cape Town': { lat: -33.925, lon: 18.424, tz: 'Africa/Johannesburg' },
+  Nairobi: { lat: -1.286, lon: 36.817, tz: 'Africa/Nairobi' },
+  Reno: { lat: 39.530, lon: -119.814, tz: 'America/Los_Angeles' },
+};
+const MOON_DEG = 10, SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
+const RAD = Math.PI / 180;
+const sceneOf = v => new THREE.Vector3(...toScene(eqjToEcl([v.x, v.y, v.z]))).normalize();
+
+// The Moon's phase by its elongation from the Sun in ecliptic longitude (MoonPhase, 0 new, 180 full)
+export function phaseName(deg) {
+  const n = [[10, 'New moon'], [80, 'Waxing crescent'], [100, 'First quarter'], [170, 'Waxing gibbous'],
+    [190, 'Full moon'], [260, 'Waning gibbous'], [280, 'Last quarter'], [350, 'Waning crescent'], [361, 'New moon']];
+  return n.find(([lim]) => deg < lim)[1];
+}
+
+export class SkyView {
+  constructor(moonTexUrl) {
+    this.place = 'Cape Town';
+    this.az = null;     // the direction faced, degrees from north through east (null: toward the Moon)
+    this.alt = 20;      // and how far above the horizon the view's centre is
+    this.fov = 60;
+    this.camera = new THREE.PerspectiveCamera(this.fov, 1, 0.05, 20);
+    this.scene = new THREE.Scene();
+    this.zen = new THREE.Vector3(0, 1, 0); this.north = new THREE.Vector3(1, 0, 0); this.west = new THREE.Vector3(0, 0, 1);
+    this.sunDir = new THREE.Vector3(1, 0, 0); this.moonDir = new THREE.Vector3(1, 0, 0);
+    this.sunAlt = 0; this.moonAlt = 0; this.moonAz = 0;
+
+    // sky (pass 0, behind the stars) and ground (pass 1, over everything below the horizon)
+    this.quadU = { uM: { value: new THREE.Matrix4() }, uZen: { value: this.zen }, uSun: { value: this.sunDir }, uDay: { value: 0 }, uTwi: { value: 0 }, uPass: { value: 0 } };
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.quadU, depthTest: false, depthWrite: false, transparent: true,
+      vertexShader: /* glsl */`varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: /* glsl */`
+        uniform mat4 uM; uniform vec3 uZen; uniform vec3 uSun; uniform float uDay; uniform float uTwi; uniform float uPass;
+        varying vec2 vN;
+        void main() {
+          vec4 p = uM * vec4(vN, 1.0, 1.0);
+          vec3 d = normalize(p.xyz / p.w);
+          float h = dot(d, uZen);                    // sine of the altitude
+          if (uPass < 0.5) {
+            vec3 night = mix(vec3(0.043, 0.10, 0.23), vec3(0.012, 0.024, 0.06), smoothstep(0.0, 0.7, h));
+            vec3 day = mix(vec3(0.62, 0.76, 0.90), vec3(0.18, 0.42, 0.75), smoothstep(0.0, 0.6, h));
+            vec3 c = mix(night, day, uDay);
+            // twilight: a warm band low in the sky, strongest toward the Sun
+            float toward = 0.5 + 0.5 * dot(normalize(d - h * uZen), normalize(uSun - dot(uSun, uZen) * uZen));
+            c += uTwi * vec3(0.55, 0.25, 0.08) * (1.0 - smoothstep(0.0, 0.35, h)) * (0.35 + 0.65 * toward);
+            gl_FragColor = vec4(c, 1.0);
+          } else {
+            if (h >= 0.0) discard;
+            vec3 g = mix(vec3(0.035, 0.04, 0.035), vec3(0.20, 0.22, 0.16), uDay);
+            g *= 1.0 - 0.45 * smoothstep(0.0, 0.5, -h);
+            float rim = 1.0 - smoothstep(0.0, 0.006, -h);   // a faint line along the horizon
+            gl_FragColor = vec4(g + rim * vec3(0.35, 0.33, 0.28), 1.0);
+          }
+        }`,
+    }));
+    this.quad.frustumCulled = false;
+    this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad);
+    this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    // the Sun: a bright disc with a soft glow
+    const g = document.createElement('canvas'); g.width = g.height = 128;
+    const c = g.getContext('2d'), grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,250,235,1)'); grad.addColorStop(0.32, 'rgba(255,246,225,1)');
+    grad.addColorStop(0.36, 'rgba(255,225,170,0.55)'); grad.addColorStop(1, 'rgba(255,200,120,0)');
+    c.fillStyle = grad; c.fillRect(0, 0, 128, 128);
+    this.sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(g), depthTest: false, depthWrite: false, transparent: true }));
+    const s = 2 * D * Math.tan(SUN_DEG * RAD / 2) / 0.34;   // the disc is the inner 34% of the sprite
+    this.sun.scale.set(s, s, 1);
+    this.scene.add(this.sun);
+
+    // the Moon: its map, lit by the Sun only (no fill), with a trace of earthshine on the dark side
+    const tex = new THREE.TextureLoader().load(moonTexUrl);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) } };
+    this.moon = new THREE.Mesh(new THREE.SphereGeometry(D * Math.tan(MOON_DEG * RAD / 2), 48, 32), new THREE.ShaderMaterial({
+      uniforms: this.moonU, depthTest: false, depthWrite: false,
+      vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN;
+        void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; varying vec2 vUv; varying vec3 vN;
+        void main() {
+          vec3 t = texture2D(uMap, vUv).rgb;
+          float l = max(dot(normalize(vN), uL), 0.0);
+          gl_FragColor = vec4(t * (1.35 * l + 0.03), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.moonOrient = new THREE.Group(); this.moonOrient.add(this.moon);
+    this.scene.add(this.moonOrient);
+
+    // the pin on the 3D Earth: a head on a short stem, and a line the way the observer faces
+    this.pin = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd68a });
+    this.pinHead = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffd68a });
+    this.pinStem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat);
+    this.pinFace = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat);
+    this.pin.add(this.pinHead, this.pinStem, this.pinFace);
+  }
+
+  get facing() { return this.az ?? this.moonAz; }
+
+  /** work out the local frame and where the Sun and the Moon are, for instant `ms` */
+  update(ms, moonQuat) {
+    const p = PLACES[this.place], t = A.MakeTime(new Date(ms)), o = new A.Observer(p.lat, p.lon, 0);
+    const R = A.Rotation_HOR_EQJ(t, o), axis = (x, y, z) => sceneOf(A.RotateVector(R, new A.Vector(x, y, z, t)));
+    this.north.copy(axis(1, 0, 0)); this.west.copy(axis(0, 1, 0)); this.zen.copy(axis(0, 0, 1));
+    const at = b => sceneOf(A.Equator(b, t, o, false, true).vec);
+    this.sunDir.copy(at(A.Body.Sun)); this.moonDir.copy(at(A.Body.Moon));
+    const hor = v => {
+      const alt = Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD;
+      const az = (Math.atan2(-v.dot(this.west), v.dot(this.north)) / RAD + 360) % 360;
+      return [alt, az];
+    };
+    [this.sunAlt] = hor(this.sunDir);
+    [this.moonAlt, this.moonAz] = hor(this.moonDir);
+    this.phase = A.MoonPhase(t);
+    this.lit = A.Illumination(A.Body.Moon, t).phase_fraction;
+    // the Moon's sunlight, from the true geometry: the Sun as seen from the Moon
+    const s = A.GeoVector(A.Body.Sun, t, true), m = A.GeoMoon(t);
+    this.moonU.uL.value.copy(sceneOf({ x: s.x - m.x, y: s.y - m.y, z: s.z - m.z }));
+    if (moonQuat) this.moonOrient.quaternion.copy(moonQuat);
+    this.observer = sceneOf(A.ObserverVector(t, o, false));
+  }
+
+  /** a direction in the scene for altitude and azimuth (degrees) */
+  dir(alt, az) {
+    const a = alt * RAD, z = az * RAD;
+    return this.north.clone().multiplyScalar(Math.cos(a) * Math.cos(z))
+      .addScaledVector(this.west, -Math.cos(a) * Math.sin(z)).addScaledVector(this.zen, Math.sin(a)).normalize();
+  }
+
+  /** place the pin on the drawn Earth (centre `c`, radius `R`, scene units) */
+  placePin(c, R) {
+    const o = this.observer, f = this.dir(0, this.facing);
+    const base = c.clone().addScaledVector(o, R), top = base.clone().addScaledVector(o, 0.3 * R);
+    this.pinHead.position.copy(top); this.pinHead.scale.setScalar(0.07 * R);
+    this.pinStem.geometry.setFromPoints([base, top]);
+    this.pinFace.geometry.setFromPoints([top, top.clone().addScaledVector(f, 0.7 * R)]);
+  }
+
+  /** draw into the rectangle `r` (CSS pixels from the canvas's top left) */
+  render(renderer, stars, r, canvasH) {
+    const cam = this.camera;
+    cam.fov = this.fov; cam.aspect = r.w / r.h; cam.updateProjectionMatrix();
+    cam.position.set(0, 0, 0); cam.up.copy(this.zen);
+    cam.lookAt(this.dir(this.alt, this.facing)); cam.updateMatrixWorld();
+    this.quadU.uM.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
+    // daylight: full above the horizon, gone once the Sun is 12° below (nautical twilight's end)
+    const day = THREE.MathUtils.smoothstep(this.sunAlt, -12, 2);
+    this.quadU.uDay.value = THREE.MathUtils.smoothstep(this.sunAlt, -4, 6);
+    this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
+    this.sun.position.copy(this.sunDir).multiplyScalar(D);
+    this.moonOrient.position.copy(this.moonDir).multiplyScalar(D);
+
+    renderer.setScissorTest(true);
+    renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);
+    renderer.setViewport(r.x, canvasH - r.y - r.h, r.w, r.h);
+    renderer.clear();
+    this.quadU.uPass.value = 0; renderer.render(this.quadScene, this.quadCam);
+    stars.renderSky(renderer, cam, r.h, 1 - day);
+    renderer.render(this.scene, cam);
+    this.quadU.uPass.value = 1; renderer.render(this.quadScene, this.quadCam);
+    renderer.setScissorTest(false);
+  }
+
+  /** screen position in the panel (CSS px) of a direction, or null if behind the camera */
+  project(v, r) {
+    const p = v.clone().multiplyScalar(D).project(this.camera);
+    if (p.z > 1 || p.z < -1) return null;
+    return [(p.x + 1) / 2 * r.w, (1 - p.y) / 2 * r.h];
+  }
+}
