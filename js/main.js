@@ -477,20 +477,37 @@ function applyNightLight(x) {
 // keeps the day and the time of day shown (in local time or UT, as the clock is), or takes the last
 // day of a shorter month; stepping on from there returns to the day first shown (31 Jan, 28 Feb,
 // 31 Mar), unless the time has changed in between.
+// The clock's time zone: the browser's (Local), UT (Scientific), or in the view from Earth with Local
+// the chosen place's. A place's time is shown as UT shifted by its offset at that instant (Intl knows
+// each zone's history, daylight saving included); wall(ms) and unwall(ms) shift to and from it.
+function placeOffsetMin(ms) {
+  if (timeMode !== 'Local' || state.view !== 'earth') return 0;
+  const f = placeFmt[sky.place] ??= new Intl.DateTimeFormat('en-US', { timeZone: PLACES[sky.place].tz, hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, +x.value]));
+  const g = new Date(0); g.setUTCFullYear(p.year, p.month - 1, p.day); g.setUTCHours(p.hour, p.minute);
+  return Math.round((g.getTime() - Math.floor(ms / 60000) * 60000) / 60000);
+}
+const placeFmt = {};
+const clockUtc = () => timeMode !== 'Local' || state.view === 'earth';
+const wall = ms => new Date(ms + placeOffsetMin(ms) * 60000);
+const unwall = x => x - placeOffsetMin(x - placeOffsetMin(x) * 60000) * 60000;
+const offsetName = m => 'UTC' + (m >= 0 ? '+' : '−') + Math.floor(Math.abs(m) / 60) + (Math.abs(m) % 60 ? ':' + String(Math.abs(m) % 60).padStart(2, '0') : '');
+
 let monthStep = null;   // { ms: where the last step of a month led, day: the day of the month wanted }
 function stepTime(unit, by) {
   const from = state.simMs;
   let to;
   if (unit === 'month') {
-    const utc = timeMode !== 'Local', c = civil(new Date(from), utc);
+    const utc = clockUtc(), c = civil(wall(from), utc);
     const day = monthStep && monthStep.ms === from ? monthStep.day : c.d;
     const n = c.y * 12 + c.m - 1 + by, y = Math.floor(n / 12), m = n - y * 12 + 1;
     const rest = c.s * 1000 + ((from % 1000) + 1000) % 1000;
     for (let d = day; d > 27; d--) {
-      to = fromCivil(y, m, d, c.h, c.min, utc) + rest;
-      if (civil(new Date(to), utc).m === m) break;
+      to = unwall(fromCivil(y, m, d, c.h, c.min, utc) + rest);
+      if (civil(wall(to), utc).m === m) break;
     }
-    if (to === undefined) to = fromCivil(y, m, day, c.h, c.min, utc) + rest;
+    if (to === undefined) to = unwall(fromCivil(y, m, day, c.h, c.min, utc) + rest);
     monthStep = { ms: to, day };
   } else to = from + by * (unit === 'day' ? 86400000 : 3600000);
   if (to < MIN_MS || to > MAX_MS) { toast('The model covers the years 1000–3000.'); return; }
@@ -694,6 +711,7 @@ function setView(v) {
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
   $('skyView').hidden = !earth; $('placeRow').hidden = !earth;
+  hudDirty = true;
   paintSky();
 }
 function paintSky() {
@@ -705,7 +723,7 @@ function paintSky() {
 function wireSky() {
   for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => setView(b.dataset.view));
   for (const b of document.querySelectorAll('[data-place]')) b.addEventListener('click', () => {
-    sky.place = b.dataset.place;
+    sky.place = b.dataset.place; hudDirty = true;
     try { localStorage.setItem('solarSystem.place', sky.place); } catch {}
     paintSky();
   });
@@ -978,12 +996,12 @@ function placeViewbar() {
 }
 function updateHud() {
   placeViewbar();
-  const d = new Date(state.simMs), utc = timeMode !== 'Local';
+  const d = wall(state.simMs), utc = clockUtc(), place = timeMode === 'Local' && state.view === 'earth';
   timeEls.clock.textContent = fmtTime(d, utc);
   timeEls.date.textContent = fmtDate(d, utc);
   const julian = civil(d, utc).julian ? 'Julian calendar' : '';
   // Scientific shows UT (UT1), which the model takes UTC to be; the two differ by under 0.9 s
-  timeEls.tz.textContent = [timeMode === 'Local' ? tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
+  timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
   // nothing to say while inside the validated range
   timeEls.badge.hidden = state.simMs >= VALID_FROM && state.simMs < VALID_TO;
   if (timeMode === 'Scientific' && snap) {
@@ -1310,13 +1328,13 @@ function wire() {
   const setWhenOpen = on => { whenOpen = on; whenForm.classList.toggle('open', on); whenBtn.setAttribute('aria-expanded', on); if (!on) hudDirty = true; };
   // in the clock's time (local or UT), Julian calendar before 1582
   const goToWhen = () => {
-    const t = parseLocalInput(when.value, timeMode !== 'Local');
+    const t = unwall(parseLocalInput(when.value, clockUtc()));
     if (Number.isNaN(t) || t < MIN_MS || t > MAX_MS) { toast('Choose a date between the years 1000 and 2999.'); return false; }
     setTime(t); return true;
   };
   whenBtn.addEventListener('click', () => {
     if (whenOpen) { setWhenOpen(false); return; }
-    when.value = localInput(new Date(state.simMs), timeMode !== 'Local');
+    when.value = localInput(wall(state.simMs), clockUtc());
     setWhenOpen(true);
     when.focus();
     // on computers the popover is the picker (typing, or the field's own calendar icon); opening the
