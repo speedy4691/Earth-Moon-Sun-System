@@ -5,7 +5,7 @@ import { BODIES, BY_NAME, meanRadius } from './data/bodies.js';
 import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
-import { Stars } from './scene/stars.js';
+import { Stars, Backdrop } from './scene/stars.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -42,10 +42,13 @@ const state = {
 
 // ---------------------------------------------------------------- renderer and scene
 const stage = $('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, alpha: true });
+// The canvas is opaque and paints the sky's blue gradient itself (Backdrop in stars.js). It used to be
+// transparent over the page's gradient, with the stars and the Sun's glare as light without alpha;
+// some browsers cap colour at the pixel's alpha, so there the stars showed only along the orbit lines.
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.autoClear = false;
-renderer.setClearColor(0x000000, 0);
+renderer.setClearColor(0x03060f, 1);
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 1e-6, 1e7);
@@ -68,6 +71,7 @@ const scale = new DisplayScale();
 const bodies = new BodyViews(scene, renderer, shared);
 const orbits = new Orbits(scene);
 const stars = new Stars();
+const backdrop = new Backdrop();
 const glare = new SunGlare();
 const view = new View(camera, renderer.domElement);
 const info = new InfoPanel();
@@ -619,6 +623,7 @@ function frame(now) {
   stars.setGlare(glare.on ? 0.75 * glare.vis * glare.halo : 0, glare.dir);
 
   renderer.clear();
+  backdrop.render(renderer);
   stars.render(renderer, camera, renderer.getPixelRatio());
   renderer.clearDepth();
   renderer.render(scene, camera);

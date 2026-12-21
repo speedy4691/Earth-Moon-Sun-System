@@ -36,6 +36,31 @@ function sceneToEquatorial() {
   return new THREE.Matrix3().set(...r[0], ...r[1], ...r[2]);
 }
 
+// The sky's blue gradient, behind everything: the same as #app's in style.css (an ellipse centred on
+// the middle of the top edge, 1.2 widths by 1 height, from --glow to --bg at 60%), mixed in sRGB.
+export class Backdrop {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          float t = length(vec2((vUv.x - 0.5) / 1.2, 1.0 - vUv.y)) / 0.6;
+          vec3 c = mix(vec3(11.0, 26.0, 58.0), vec3(3.0, 6.0, 15.0), clamp(t, 0.0, 1.0)) / 255.0;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    }));
+    quad.frustumCulled = false;
+    this.scene.add(quad);
+  }
+  render(renderer) { renderer.render(this.scene, this.camera); }
+}
+
 export class Stars {
   constructor() {
     this.scene = new THREE.Scene();

@@ -14,8 +14,7 @@
 // and is depth tested), never the disc or a body in front of it, and scales with the fraction of the
 // disc not hidden by one.
 
-// Add colour but leave alpha alone: the canvas is transparent over the page's sky gradient, and
-// writing alpha would paint that sky black wherever something is added.
+// Add colour but leave alpha alone (the canvas is opaque).
 export const ADD_KEEP_ALPHA = {
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
