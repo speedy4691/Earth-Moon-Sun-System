@@ -32,6 +32,13 @@ const MOON_BUDGET = { Earth: 2.9, Mars: 2.9, Jupiter: 10.6, Uranus: 10, Neptune:
 const LOG_LAYOUT = { Saturn: { k: 6 } };
 
 const geo = (a, b, s) => a * Math.pow(b / a, s);
+// In the overview the orbits are drawn more elliptical than they are, so that their shape can be seen:
+// a distance x times the mean (x = r / a) is drawn as 1 + gain·(x − 1) times the mean, which turns an
+// ellipse of eccentricity e into very nearly one of gain·e, still with its primary at a focus, and
+// leaves every direction true. It levels off (tanh) beyond `width` of the mean, so that a distance far
+// from the orbit's (a view's frame) is never drawn at or below zero. Real scale is unaffected.
+const SPREAD = { Earth: { gain: 12, width: 0.07 }, Moon: { gain: 4.5, width: 0.15 } };   // e 0.017 → ~0.2; 0.055 → ~0.25
+const spread = (x, { gain, width }) => 1 + gain * width * Math.tanh((x - 1) / width);
 // Earth's size is the reference: the Moon is drawn in true proportion to it (0.27 as wide), so that
 // it lines up with Earth no more often than it must; only the Sun's size is compressed.
 const sizeC = Rkm => 1.6 * (Rkm < 6371 ? Rkm / 6371 : Math.pow(Rkm / 6371, 0.32));
@@ -46,12 +53,12 @@ function overviewMoon(name, parent, parentRkm) {
 export class DisplayScale {
   constructor() { this.s = 1; }
   /** drawn distance from the Sun for a heliocentric distance r (km) */
-  helio(rKm) { return rKm <= 0 ? 0 : geo(60 * Math.pow(rKm / AU_KM, 0.42), rKm / UNIT_KM, this.s); }
+  helio(rKm) { return rKm <= 0 ? 0 : geo(60 * spread(rKm / AU_KM, SPREAD.Earth), rKm / UNIT_KM, this.s); }
   /** drawn radius for a true radius R (km) */
   size(Rkm) { return geo(sizeC(Rkm), Rkm / UNIT_KM, this.s); }
   /** drawn distance of a moon from its planet, for a true separation r (km) */
   moon(name, parent, parentRkm, rKm) {
     const a = MEAN_A[name], dc = overviewMoon(name, parent, parentRkm);
-    return geo(dc * rKm / a, rKm / UNIT_KM, this.s);
+    return geo(dc * (SPREAD[name] ? spread(rKm / a, SPREAD[name]) : rKm / a), rKm / UNIT_KM, this.s);
   }
 }
