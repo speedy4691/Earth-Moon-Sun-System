@@ -18,6 +18,9 @@ export const PLACES = {
   Nairobi: { lat: -1.286, lon: 36.817, tz: 'Africa/Nairobi' },
   Reno: { lat: 39.530, lon: -119.814, tz: 'America/Los_Angeles' },
 };
+// the planets, as points of their own colour, sized by brightness (magnitude), with their names
+export const PLANETS = [['Mercury', '#d6cfc4'], ['Venus', '#fff3d6'], ['Mars', '#ff9a66'], ['Jupiter', '#f3e2c0'],
+  ['Saturn', '#f0d58e'], ['Uranus', '#b8e8ec'], ['Neptune', '#93b6ff']];
 const MOON_DEG = 10, SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
 const RAD = Math.PI / 180;
 const sceneOf = v => new THREE.Vector3(...toScene(eqjToEcl([v.x, v.y, v.z]))).normalize();
@@ -104,6 +107,25 @@ export class SkyView {
     this.moonOrient = new THREE.Group(); this.moonOrient.add(this.moon);
     this.scene.add(this.moonOrient);
 
+    // the planets: round points, a few px across, larger and brighter the brighter the planet
+    const n = PLANETS.length, geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(PLANETS.flatMap(([, c]) => new THREE.Color(c).toArray())), 3));
+    this.planetU = { uPx: { value: 1 } };
+    this.planets = new THREE.Points(geo, new THREE.ShaderMaterial({
+      uniforms: this.planetU, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: /* glsl */`attribute float aSize; attribute float aA; attribute vec3 aCol; uniform float uPx; varying vec3 vC; varying float vA;
+        void main() { vC = aCol; vA = aA; gl_PointSize = aSize * uPx; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`varying vec3 vC; varying float vA;
+        void main() { float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0) discard;
+          gl_FragColor = vec4(vC, vA * (1.0 - smoothstep(0.55, 1.0, r))); }`,
+    }));
+    this.planets.frustumCulled = false;
+    this.scene.add(this.planets);
+    this.planetInfo = PLANETS.map(([name]) => ({ name, dir: new THREE.Vector3(), alt: 0, mag: 0 }));
+
     // the pin on the 3D Earth: a head on a short stem, and a line the way the observer faces
     this.pin = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0xffd68a });
@@ -147,6 +169,11 @@ export class SkyView {
     this.moonU.uL.value.copy(sceneOf({ x: s.x - m.x, y: s.y - m.y, z: s.z - m.z }));
     if (moonQuat) this.moonOrient.quaternion.copy(moonQuat);
     this.observer = sceneOf(A.ObserverVector(t, o, false));
+    for (const p of this.planetInfo) {
+      p.dir.copy(at(A.Body[p.name]));
+      [p.alt] = hor(p.dir);
+      p.mag = A.Illumination(A.Body[p.name], t).mag;
+    }
   }
 
   /** a direction in the scene for altitude and azimuth (degrees) */
@@ -178,6 +205,16 @@ export class SkyView {
     this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
     this.moonOrient.position.copy(this.moonDir).multiplyScalar(D);
+    // the planets: seen in daylight only if bright (Venus, and Jupiter a little), all of them at night
+    const g = this.planets.geometry, pos = g.attributes.position.array, size = g.attributes.aSize.array, al = g.attributes.aA.array;
+    this.planetInfo.forEach((p, i) => {
+      pos.set(p.dir.clone().multiplyScalar(D).toArray(), i * 3);
+      size[i] = Math.max(3, Math.min(13, 8.5 - 1.3 * p.mag));
+      p.seen = Math.max(1 - day, Math.min(1, Math.max(0, (-p.mag - 2.5) / 2)) * 0.9) * Math.min(1, Math.max(0.35, 1.3 - 0.13 * p.mag));
+      al[i] = p.seen;
+    });
+    for (const k of ['position', 'aSize', 'aA']) g.attributes[k].needsUpdate = true;
+    this.planetU.uPx.value = renderer.getPixelRatio();
 
     renderer.setScissorTest(true);
     renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);

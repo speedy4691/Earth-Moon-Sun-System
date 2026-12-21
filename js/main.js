@@ -673,6 +673,11 @@ function renderSky() {
   const below = deg => 0.6 * deg / sky.fov * r.h + 14;
   put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(10));
   put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(8));
+  for (const p of sky.planetInfo) {
+    const el = document.querySelector(`[data-planet="${p.name}"]`);
+    put(el, p.alt > -1 && p.seen > 0.2 ? p.dir : null, 14);
+    el.style.opacity = Math.min(1, p.seen * 1.4);
+  }
   const now = performance.now();
   if (now - skyNoteAt < 200) return;
   skyNoteAt = now;
@@ -1485,4 +1490,4 @@ function look(name, dir = 'sun', k = 5) {
   if (dir === 'sun') d.add(new THREE.Vector3(0, 0.35, 0)).normalize();
   view.setFocus(name, disp, { dist: drawnRadius(name) * k, dir: d });
 }
-window.solarSystem = { look, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, planCard, card };
+window.solarSystem = { look, sky, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, planCard, card };

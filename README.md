@@ -22,7 +22,7 @@ made or endorsed by the original author.
   the sky, the boundaries on the Sun's path in gold. Each can be switched off in the settings.
 - In the overview, Earth's and the Moon's orbits are drawn more elliptical (`SPREAD` in `js/scene/scale.js`).
 - A switch at the top shows the sky from Cape Town, Nairobi or Reno over the whole screen, with a pin
-  on the 3D Earth for the place (`js/scene/sky.js`).
+  on the 3D Earth for the place, and the planets in that sky (`js/scene/sky.js`).
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.
