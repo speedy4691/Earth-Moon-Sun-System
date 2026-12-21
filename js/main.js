@@ -1,7 +1,6 @@
 // Solar System: app state, main loop and controls.
 import * as THREE from '../vendor/three.min.js';
 import { snapshot, AU_KM } from './astro/ephemeris.js';
-import { EventTimeline, eventService } from './astro/events.js';
 import { BODIES, BY_NAME, meanRadius } from './data/bodies.js';
 import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
@@ -520,7 +519,6 @@ function frame(now) {
     if (k >= 1) nightAnim = null;
   }
   computeDisplay();
-  followEarth();
   view.update(disp, drawnExtent(view.focus), maxDistance());
   paintOut();
   const cardK = cardFade();
@@ -822,8 +820,6 @@ function setTimeMode(m) {
   $('timeDetails').hidden = m !== 'Scientific';
   // the date field is typed in the same time as the clock shows
   $('when').setAttribute('aria-label', m === 'Local' ? 'Date and time (local)' : 'Date and time (UT)');
-  // and so are the times in the events list
-  if (!$('events').hidden) rebuildEvents();
   hudBoxes = null; hudDirty = true; wake();
 }
 const timeEls = { clock: $('clock'), date: $('date'), tz: $('tzLabel'), badge: $('badge') };
@@ -965,229 +961,10 @@ function paintList() {
   hudBoxes = null;
 }
 
-// ---------------------------------------------------------------- events (eclipses, transits)
-// A list that opens at the displayed date and grows in both directions as it is scrolled: each end
-// that comes within reach asks for one more step of events. The searches run in a worker, one step
-// at a time, so scrolling never waits for them.
-const EV_KINDS = ['solar', 'lunar'];
-const EV_COLOR = { solar: BY_NAME.Sun.color, lunar: '#c8683f' };   // the Sun; the eclipsed Moon's copper
-let evKinds = new Set(EV_KINDS);
-try { const k = JSON.parse(localStorage.getItem('solarSystem.evKinds')); if (Array.isArray(k)) evKinds = new Set(k.filter(x => EV_KINDS.includes(x))); } catch {}
-// gen: which list the replies belong to (a new one starts when the list is rebuilt); busy: a step
-// is being searched; anchor: the instant to bring to the top once the first rows arrive
-const ev = { gen: 0, at: 0, anchor: null, busy: false, atStart: true, atEnd: true, on: false, queued: false };
-// Times are given as the clock shows them, in local time or UT (Scientific), and the rows
-// are grouped by the year in that time (local time can put an event in the next or previous year)
-const evUtc = () => timeMode !== 'Local';
-const evYear = t => civil(new Date(t), evUtc()).y;
-const evZone = d => timeMode === 'Local' ? tzName(d) : 'UT';
-const evWhen = (d, sep) => fmtDate(d, evUtc()) + sep + fmtTime(d, evUtc(), false) + ' ' + evZone(d);
-
-// the worker (started on first use), or if it cannot start, the same searches on the page
-let evPost = m => {
-  const serve = eventService();
-  const local = m => setTimeout(() => evReply(serve(m)));
-  let pending = [];
-  try {
-    const w = new Worker(new URL('./astro/events-worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = e => { pending.shift(); evReply(e.data); };
-    // an error (module workers unsupported): replay what was asked, on the page
-    w.onerror = () => { w.terminate(); evPost = local; const p = pending; pending = []; p.forEach(local); };
-    evPost = m => { pending.push(m); w.postMessage(m); };
-  } catch { evPost = local; }
-  evPost(m);
-};
-
-function openEvents() {
-  openSheet('events');
-  ev.at = Math.min(Math.max(state.simMs, MIN_MS), MAX_MS - 1);
-  buildEvents(ev.at);
-}
-
-// (re)start the list at instant `anchor`, which is scrolled to the top once its rows are in
-function buildEvents(anchor) {
-  const list = $('evList');
-  for (const n of list.querySelectorAll('.ev-group')) n.remove();
-  ev.gen++; ev.anchor = anchor; ev.on = evKinds.size > 0;
-  ev.atStart = ev.atEnd = !ev.on;
-  ev.busy = ev.on;
-  if (ev.on) evPost({ gen: ev.gen, later: true, start: { kinds: [...evKinds], at: anchor, min: MIN_MS, max: MAX_MS } });
-  paintEvEdges();
-}
-
-function evReply(r) {
-  if (r.gen !== ev.gen) return;   // for a list since rebuilt
-  ev.busy = false; ev.atStart = r.atStart; ev.atEnd = r.atEnd;
-  addEvents(r.later, r.events.map(e => ({ ...e, date: new Date(e.date) })), r.span);
-  if (ev.anchor !== null) {
-    const list = $('evList'), row = [...list.querySelectorAll('.ev, .ev-now')].find(n => +n.dataset.t >= ev.anchor);
-    const head = list.querySelector('.ev-year');
-    list.scrollTop = row ? row.offsetTop - (head ? head.offsetHeight : 0) : list.scrollHeight;
-    ev.anchor = null;
-  }
-  paintEvEdges();
-  queueEvFill();
-}
-
-// rows for one step of events after (later) or before those shown, which cover the span [a, b).
-// Rows are grouped by year, each group under a heading that stays at the top while its rows pass.
-function addEvents(later, items, [a, b]) {
-  const list = $('evList');
-  // the displayed date's marker, in the step that covers it
-  if (ev.at >= a && ev.at < b) {
-    const i = items.findIndex(e => e.date > ev.at);
-    items.splice(i < 0 ? items.length : i, 0, null);
-  }
-  if (!items.length) return;
-  // rows added above those in view move the view down by as much as the list grew
-  const h0 = list.scrollHeight;
-  const groups = [...list.querySelectorAll('.ev-group')];
-  const first = groups[0] || $('evEnd');
-  let group = later ? groups[groups.length - 1] : null, anchor = null;
-  for (const e of items) {
-    const y = evYear(e ? e.date.getTime() : ev.at);
-    if (!group || +group.dataset.y !== y) {
-      const old = later ? null : list.querySelector(`.ev-group[data-y="${y}"]`);
-      if (old) { group = old; anchor = old.querySelector('.ev-year').nextSibling; }   // the year continues into the old rows
-      else {
-        group = document.createElement('div');
-        group.className = 'ev-group'; group.dataset.y = y;
-        group.innerHTML = `<div class="ev-year">${y}</div>`;
-        list.insertBefore(group, later ? $('evEnd') : first);
-        anchor = null;
-      }
-    }
-    group.insertBefore(e ? eventRow(e) : nowRow(), anchor);
-  }
-  if (!later) list.scrollTop += list.scrollHeight - h0;
-}
-
-function eventRow(e) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'ev';
-  b.dataset.t = e.date.getTime();
-  const cur = e.start - EV_LEAD <= ev.at && ev.at <= e.end;
-  if (cur) b.setAttribute('aria-current', 'true');
-  else if (e.date < ev.at) b.classList.add('past');
-  const color = EV_COLOR[e.kind] || BY_NAME[e.sub].color;
-  b.innerHTML = `<span class="d">${evWhen(e.date, '<br>')}</span><span class="t"><i class="k" style="background:${color}"></i>${e.title}${cur ? '<span class="tag">shown</span>' : ''}</span><span class="w">${e.detail}</span>`;
-  b.addEventListener('click', () => { closeSheets(); jumpToEvent(e); });
-  return b;
-}
-function nowRow() {
-  const d = document.createElement('div');
-  d.className = 'ev-now'; d.dataset.t = ev.at;
-  d.textContent = `Displayed · ${evWhen(new Date(ev.at), ' ')}`;
-  return d;
-}
-function paintEvEdges() {
-  $('evTop').textContent = !ev.on ? '' : ev.atStart ? 'The model begins in the year 1000.' : 'Searching earlier events…';
-  $('evEnd').textContent = !ev.on ? 'Choose at least one kind of event.' : ev.atEnd ? 'The model ends in the year 2999.' : 'Searching later events…';
-  for (const b of document.querySelectorAll('[data-evkind]')) b.setAttribute('aria-pressed', evKinds.has(b.dataset.evkind));
-}
-// ask for a step wherever an end of the list is within reach, one step at a time
-function evFill() {
-  ev.queued = false;
-  if (ev.busy || !ev.on || $('events').hidden) return;
-  const r = $('evList').getBoundingClientRect(), reach = 800;
-  let later;
-  if (!ev.atEnd && $('evEnd').getBoundingClientRect().top < r.bottom + reach) later = true;
-  else if (!ev.atStart && $('evTop').getBoundingClientRect().bottom > r.top - reach) later = false;
-  else return;
-  ev.busy = true;
-  evPost({ gen: ev.gen, later });
-}
-function queueEvFill() { if (!ev.queued) { ev.queued = true; requestAnimationFrame(evFill); } }
-function setEvKind(k) {
-  if (evKinds.has(k)) evKinds.delete(k); else evKinds.add(k);
-  try { localStorage.setItem('solarSystem.evKinds', JSON.stringify([...evKinds])); } catch {}
-  rebuildEvents();
-}
-// rebuild the list, keeping the place: restart from the first row in view
-function rebuildEvents() {
-  const list = $('evList'), head = list.querySelector('.ev-year');
-  const top = list.getBoundingClientRect().top + (head ? head.offsetHeight : 0);
-  const row = [...list.querySelectorAll('.ev, .ev-now')].find(n => n.getBoundingClientRect().bottom > top);
-  buildEvents(row ? +row.dataset.t : ev.at);
-}
-
-// Choosing an event goes to just before it begins (EV_LEAD before first contact), paused, at a rate
-// at which it plays in about half a minute (10 min/s: 4–6 h for an eclipse or a transit), so Play
-// shows it whole. (It used to open at the peak, and Play then showed only the second half.) The
-// view is set up from the geometry at the peak.
-const EV_LEAD = 10 * 60000;
-function jumpToEvent(e) {
-  telescope = null;
-  setScale(1, false);
-  camera.fov = DEFAULT_FOV; camera.updateProjectionMatrix();
-  setTime(e.date.getTime(), { pause: true });
-  refreshSnap(); computeDisplay();
-  const P = n => new THREE.Vector3(...toScene(snap.bodies[n].pos));
-  // the camera distance at which a sphere of drawn radius R spans `k` of the narrower side of the
-  // screen, and no more than 90% of the height the panels leave free (a phone held upright)
-  const W = stage.clientWidth || 1, H = stage.clientHeight || 1, tanV = Math.tan(DEFAULT_FOV * Math.PI / 360);
-  const fit = (R, k) => R / Math.sin(Math.atan(tanV * Math.min(k * Math.min(W, H), 0.9 * (free.bottom - free.top)) / H));
-  let focus, dist, dir;
-  if (e.kind === 'solar') {
-    // Earth's sunlit side, which the penumbra crosses from first to last contact, from between the
-    // Sun and the point where the shadow axis (Sun → Moon) meets Earth, or for a partial eclipse
-    // passes closest to it. (From that point alone, at 2.6 radii, the view showed only the middle
-    // of the eclipse, and for a partial one, whose axis misses Earth, it looked side-on at the
-    // terminator with the shadow out of sight.)
-    const earth = P('Earth'), ax = P('Moon').normalize();
-    const b = ax.dot(earth), R = meanRadius(BY_NAME.Earth), disc = b * b - (earth.lengthSq() - R * R);
-    const hit = ax.clone().multiplyScalar(disc >= 0 ? b - Math.sqrt(disc) : b);
-    dir = hit.sub(earth).normalize().add(earth.clone().negate().normalize()).normalize();
-    focus = 'Earth'; dist = fit(drawnRadius('Earth'), 0.7);
-  } else if (e.kind === 'lunar') {
-    // the Moon from the Earth side, where it is seen during the eclipse
-    dir = P('Earth').sub(P('Moon')).normalize().add(new THREE.Vector3(0, 0.25, 0)).normalize();
-    focus = 'Moon'; dist = fit(drawnRadius('Moon'), 0.5);
-  }
-  setTime(e.start - EV_LEAD);
-  // a playback rate at which the event takes tens of seconds instead of passing in one frame
-  setSpeed(Math.log10(600));
-  state.dir = 1;
-  refreshSnap(); computeDisplay();
-  if (focus) {
-    select(focus, false);
-    view.lock = true; paintToggles();
-    view.setFocus(focus, disp, { dist, dir });
-  } else {
-    // a transit: a telescope at Earth aimed at the Sun, which rides along with Earth while time runs
-    // (see the frame loop), with the Sun across 80% of the narrower side of the screen
-    select(e.sub, false);
-    view.setFocus('Sun', disp, { dist: 1 });
-    view.tween = null;
-    const earth = new THREE.Vector3(...disp.Earth).sub(new THREE.Vector3(...disp.Sun));
-    camera.position.copy(earth).multiplyScalar(0.9995);
-    view.controls.target.set(0, 0, 0);
-    const sun = Math.atan(drawnRadius('Sun') / camera.position.length());
-    camera.fov = 2 * Math.atan(Math.tan(sun) / 0.8 * H / Math.min(W, H, free.bottom - free.top)) * 180 / Math.PI;
-    camera.updateProjectionMatrix();
-    telescope = { at: earth, s: scale.s };
-    toast('Telescope view from Earth toward the Sun. Press Esc to return.');
-  }
-  hudDirty = true;
-}
-// The transit view's telescope: Earth's drawn place relative to the Sun when the camera was last
-// moved with it, and the display scale it was placed at. Earth covers the Sun's diameter in about
-// 13 hours, so a camera left where Earth was would see the planet cross 1.3 (Mercury) to 2.6 (Venus)
-// times too fast, and off its true chord. It ends when the view leaves the Sun or its narrow field,
-// or the scale changes.
-let telescope = null;
-function followEarth() {
-  if (!telescope) return;
-  if (view.focus !== 'Sun' || camera.fov === DEFAULT_FOV || scale.s !== telescope.s) { telescope = null; return; }
-  const at = new THREE.Vector3(...disp.Earth).sub(new THREE.Vector3(...disp.Sun));
-  camera.position.add(at.clone().sub(telescope.at));
-  telescope.at = at;
-}
-
 // ---------------------------------------------------------------- sheets, toasts, links
-// The guide and the list of events: each one's button opens it and closes it again, as do a click or
+// The guide: its button opens it and closes it again, as do a click or
 // tap outside it and Esc. The button is lit while its sheet is open.
-const SHEET_BTN = { guide: 'guideBtn', events: 'eventsBtn' };
+const SHEET_BTN = { guide: 'guideBtn' };
 const openSheetEl = () => document.querySelector('.sheet:not([hidden])');
 function paintSheetBtns() { for (const [id, btn] of Object.entries(SHEET_BTN)) $(btn).setAttribute('aria-expanded', !$(id).hidden); }
 // On phones and upright tablets the bodies panel folds while a sheet is open, whether it shows the
@@ -1229,7 +1006,7 @@ function placeSheet() {
   const box = el => { const r = el.getBoundingClientRect(); return { l: r.left - app.left, r: r.right - app.left, t: r.top - app.top, b: r.bottom - app.top }; };
   const time = document.querySelector('header.time'), ctl = document.querySelector('.timectl');
   const cs = getComputedStyle(s), minW = Math.min(420, s.offsetWidth);
-  const natH = s.id === 'events' ? parseFloat(cs.height) : s.offsetHeight;
+  const natH = s.offsetHeight;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
   let top = gap, bottom = box(ctl).t - gap, left = gap, right = app.width - gap, beside = false;
   if (!PHONE.matches) {
@@ -1256,7 +1033,7 @@ function placeSheet() {
     s.style.left = clamp((app.width - w) / 2, left, right - w) + 'px';
   }
   s.style.top = (beside ? clamp((app.height - h) / 2, top, bottom - h) : top + (bottom - top - h) / 2) + 'px';
-  if (s.id === 'events') s.style.height = h + 'px'; else s.style.maxHeight = h + 'px';
+  s.style.maxHeight = h + 'px';
   return true;
 }
 let toastTimer = 0;
@@ -1400,14 +1177,11 @@ function wire() {
   window.addEventListener('pointerdown', e => { if (whenOpen && !e.target.closest('#whenForm, #whenBtn')) setWhenOpen(false); }, true);
   $('timeMode').addEventListener('click', () => setTimeMode(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]));
   $('badge').addEventListener('click', () => { openSheet('guide'); $('guideAccuracy').open = true; $('guideAccuracy').scrollIntoView({ block: 'start' }); });
-  $('eventsBtn').addEventListener('click', () => $('events').hidden ? openEvents() : closeSheets());
-  $('evList').addEventListener('scroll', queueEvFill, { passive: true });
-  for (const b of document.querySelectorAll('[data-evkind]')) b.addEventListener('click', () => setEvKind(b.dataset.evkind));
   $('guideBtn').addEventListener('click', () => $('guide').hidden ? openSheet('guide') : closeSheets());
   // a press outside the open sheet closes it (its own button toggles it instead)
   document.addEventListener('pointerdown', e => {
     const s = openSheetEl();
-    if (s && !s.contains(e.target) && !e.target.closest('#guideBtn, #eventsBtn, #badge')) closeSheets({ keepPanel: !!e.target.closest('#bodiesTab, #settingsTab') });
+    if (s && !s.contains(e.target) && !e.target.closest('#guideBtn, #badge')) closeSheets({ keepPanel: !!e.target.closest('#bodiesTab, #settingsTab') });
   }, true);
   $('settingsTab').addEventListener('click', () => panel === 'settings' ? setPanel(null) : openSettings());
   $('hideBtn').addEventListener('click', () => hud.set(true));
@@ -1581,4 +1355,4 @@ function look(name, dir = 'sun', k = 5) {
   if (dir === 'sun') d.add(new THREE.Vector3(0, 0.35, 0)).normalize();
   view.setFocus(name, disp, { dist: drawnRadius(name) * k, dir: d });
 }
-window.solarSystem = { look, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, jumpToEvent, EventTimeline, openEvents, planCard, card };
+window.solarSystem = { look, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, planCard, card };

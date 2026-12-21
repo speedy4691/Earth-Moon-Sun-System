@@ -198,13 +198,13 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .info .note { margin-top: 8px; font: 400 13.5px/1.4 var(--serif); color: var(--text-3); }
 
 /* ---- time controls (bottom, in the middle) ---- */
-/* one row: play, reverse, the speed slider under its caption, the calendar, eclipses & transits, Now
+/* one row: play, reverse, the speed slider under its caption, the calendar, Now
    (on phones the slider takes a row of its own); as wide as the information panel. In the middle of
    the bottom edge, under the body in the centre, or only as far right of it as clears the information
    panel when that is shown beside them (--ctl-left: layoutPanels in main.js) */
-.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto auto; grid-template-areas: "play rev speed when events now"; align-items: center; gap: 8px; }
+.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto; grid-template-areas: "play rev speed when now"; align-items: center; gap: 8px; }
 #playBtn { grid-area: play; } #revBtn { grid-area: rev; } .speed-box { grid-area: speed; }
-.when { grid-area: when; } #eventsBtn { grid-area: events; } #nowBtn { grid-area: now; }
+.when { grid-area: when; } #nowBtn { grid-area: now; }
 .btn.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .speed-box { min-width: 0; padding: 0 2px; }
 .speed-box input[type=range] { display: block; height: 16px; }
@@ -279,33 +279,6 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sheet.narrow { width: min(400px, calc(100% - 32px)); }
 .guide-foot { margin: 16px 0 0 !important; font-size: 16px !important; color: var(--text-3) !important; }
 .close { position: sticky; top: 0; float: right; border: 1px solid var(--line); background: rgb(var(--panel-rgb) / 0.9); padding: 6px 9px; font: 500 12px/1 var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
-/* eclipses and transits: a fixed header over a list that scrolls, and grows, both ways */
-#events { display: flex; flex-direction: column; height: min(78vh, 720px); overflow: hidden; padding-bottom: 0; }
-.ev-head p { margin-bottom: 10px; }
-.ev-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.ev-filters .btn { display: inline-flex; align-items: center; gap: 7px; }
-.k { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; vertical-align: 1px; }
-.ev-filters .btn[aria-pressed="false"] .k { opacity: 0.35; }
-/* rows are added above as well as below; the scroll position is kept by hand (main.js) */
-#evList { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; margin: 0 -20px; padding: 0 20px 14px; border-top: 1px solid var(--line); }
-.ev-year { position: sticky; top: 0; z-index: 1; padding: 8px 2px 6px; background: var(--panel-solid); border-bottom: 1px solid var(--line); font: 500 11px/1 var(--mono); letter-spacing: 0.14em; color: var(--text-2); }
-.ev-edge { padding: 12px 2px; font: italic 400 14px/1.3 var(--serif); color: var(--text-3); }
-.ev-edge:empty { padding: 0; }
-.ev { display: grid; grid-template-columns: 110px 1fr; gap: 2px 12px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 9px 2px; text-align: left; }
-@media (hover: hover) { .ev:hover { background: rgb(var(--ink-rgb) / 0.04); } }
-.ev .d { font: 400 11px/1.3 var(--mono); color: var(--accent-text); }
-.ev .t { font: 500 15px/1.3 var(--serif); color: var(--text); }
-.ev .t .k { margin-right: 7px; }
-.ev .w { grid-column: 2; font: 400 13.5px/1.3 var(--serif); color: var(--text-3); }
-/* before the displayed date */
-.ev.past .d, .ev.past .t { opacity: 0.7; }
-/* under way at the displayed date */
-.ev[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
-.ev .tag { margin-left: 8px; padding: 1px 5px; border: 1px solid oklch(var(--accent-lch) / 0.5); font: 500 11px/1.3 var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); vertical-align: 1px; }
-/* the displayed date, between the events before and after it */
-.ev-now { display: flex; align-items: center; gap: 10px; padding: 9px 2px; font: 400 10px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.ev-now::after { content: ''; flex: 1; height: 1px; background: oklch(var(--accent-lch) / 0.45); }
-
 /* ---- labels ---- */
 .lbl { position: absolute; left: 0; top: 0; display: none; pointer-events: auto; border: 0; padding: 2px 5px; border-radius: 2px; background: rgb(var(--sky-rgb) / 0.5); font: 500 12px/14px var(--serif); letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--chart-ink); opacity: 0.8; will-change: transform; }
 .lbl.sel { opacity: 1; background: rgb(var(--sky-rgb) / 0.78); }
@@ -442,10 +415,10 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
   .exp { width: 34px; }
   .exp svg { width: 9px; height: 9px; }
   /* the caption fills the middle of the first row, the slider has the second to itself */
-  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap when events now" "speed speed speed speed speed speed"; }
+  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap when now" "speed speed speed speed speed"; }
   .speed-box { display: contents; }
   .speed-cap { grid-area: cap; justify-content: flex-start; margin: 0 0 0 4px; }
-  .timectl { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; }
+  .timectl { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
   #speed { grid-area: speed; }
   .round { width: 38px; height: 38px; }
   .btn.icon { padding: 9px 11px; }
@@ -461,7 +434,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
   /* compact: the description and the main figures; tapping adds the rest */
   .info summary { display: none; }
   .info:not(.expanded) details, .info:not(.expanded) .facts .x { display: none; }
-  /* the guide and the list of events as wide as the panels at the bottom (placeSheet in main.js
+  /* the guide is as wide as the panels at the bottom (placeSheet in main.js
      sets only their height and how far down they are) */
   .sheet, #guide { left: var(--gl); right: var(--gr); width: auto; transform: translateY(-50%); }
   /* say that the compact panel opens up */
@@ -494,7 +467,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
    upright and on phones on their side from 740 px (there, a row less keeps more of the short screen
    free; on smaller ones, like an iPhone SE, the slider keeps its own row) */
 @media (min-width: 700px) and (max-width: 959px) and (min-height: 481px), (max-height: 480px) and (min-width: 740px) {
-  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed when events now"; }
+  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed when now"; }
   .speed-box { display: block; }
   .speed-cap { justify-content: space-between; margin: 0 0 3px; }
   .speed-box input[type=range] { height: 18px; }

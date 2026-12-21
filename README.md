@@ -1,7 +1,7 @@
 # Sun, Earth and Moon
 
 An interactive 3D model of only the Sun, Earth and Moon, for teaching moon phases and eclipses.
-Set any date between the years 1000 and 2999, change the speed, jump to eclipses, and slide between
+Set any date between the years 1000 and 2999, change the speed, and slide between
 true scale and a compressed overview.
 
 Adapted from **[Your Solar System](https://yoursolarsystem.space/)** by Luca Janken
@@ -10,7 +10,7 @@ made or endorsed by the original author.
 
 ## What is different from the original
 
-- Only the Sun, Earth and Moon are shown. The other planets, their moons and planet transits are removed.
+- Only the Sun, Earth and Moon are shown. The other planets, their moons and the list of eclipses and transits are removed.
 - It opens on Earth and the Moon in the overview scale, with the Sun in view.
 - In the overview the Moon is drawn at its true size relative to Earth. The Sun is still drawn far too small.
 - The wide view frames Earth's orbit instead of Neptune's.
@@ -32,7 +32,7 @@ Then open http://localhost:8000/.
 
 - `js/data/bodies.js`: the bodies, their data and descriptions (`SHOWN` lists the ones displayed)
 - `js/scene/scale.js`: how sizes and distances are compressed in the overview
-- `js/astro/`: positions, rotation and the eclipse search
+- `js/astro/`: positions, and rotation
 - `js/main.js`: camera views, controls, and the opening view (near the end)
 - `index.html`: page layout and the Guide text
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sun, Earth and Moon</title>
-<meta name="claude:search" content="An interactive 3D model of only the Sun, Earth and Moon for teaching moon phases and eclipses. Drag to orbit the view, change the date and speed, jump to eclipses, and slide between true scale and a compressed overview. Dark space view; an orrery or tellurion.">
+<meta name="claude:search" content="An interactive 3D model of only the Sun, Earth and Moon for teaching moon phases and eclipses. Drag to orbit the view, change the date and speed, and slide between true scale and a compressed overview. Dark space view; an orrery or tellurion.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304050a'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='9' fill='none' stroke='%233a4258' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23e0a34a'/%3E%3Ccircle cx='55' cy='35' r='4' fill='%235f8fd0'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
@@ -126,25 +126,8 @@
         <button type="submit" class="btn primary" id="whenOk">Set</button>
       </form>
     </div>
-    <button type="button" class="btn icon" id="eventsBtn" aria-expanded="false" aria-controls="events" aria-label="Eclipses"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="10" cy="6.9" r="4.1" fill="currentColor" stroke="none"/></svg></button>
     <button type="button" class="btn" id="nowBtn" title="Jump to the present (N)">Now</button>
   </section>
-
-  <div class="sheet" id="events" hidden role="dialog" aria-labelledby="evTitle">
-    <div class="ev-head">
-      <button type="button" class="close" data-close>Close</button>
-      <h2 id="evTitle">Eclipses</h2>
-      <p>Computed from the ephemeris. Scroll up for earlier events and down for later ones, and choose one to go there. Times are given as the clock shows them.</p>
-      <div class="ev-filters" role="group" aria-label="Kinds of event shown">
-        <button type="button" class="btn" data-evkind="solar"><i class="k" style="background:#ffd68a"></i>Solar</button>
-        <button type="button" class="btn" data-evkind="lunar"><i class="k" style="background:#c8683f"></i>Lunar</button>
-      </div>
-    </div>
-    <div id="evList">
-      <div class="ev-edge" id="evTop"></div>
-      <div class="ev-edge" id="evEnd"></div>
-    </div>
-  </div>
 
   <div class="sheet" id="guide" hidden role="dialog" aria-labelledby="guideTitle">
     <button type="button" class="close" data-close>Close</button>
@@ -157,7 +140,6 @@
       <li><b>Visit a body.</b> Click it, its label or its name in the <b>Bodies</b> list, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close, where a card beside it tells you about it. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
-      <li><b>Eclipses</b>, the button between the calendar and Now, lists past and coming events. Choose one to watch it.</li>
       <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, moons, the spin axis, the stars, the Milky Way, the Sun’s glare and Earth’s city lights on and off, and set <b>Lock</b>. <b>Body info</b> chooses how a body is described: by a <b>Card</b> beside it when you are close, by the information <b>Panel</b> in the corner, or not at all (<b>None</b>). Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
       <li><b>Hide the interface</b> with the eye beside the clock’s time zone to see only the sky; click or tap empty space to bring it back. Turning, zooming and choosing bodies keep working meanwhile.</li>
     </ul>
