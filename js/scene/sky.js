@@ -21,7 +21,8 @@ export const PLACES = {
 // the planets, as points of their own colour, sized by brightness (magnitude), with their names
 export const PLANETS = [['Mercury', '#d6cfc4'], ['Venus', '#fff3d6'], ['Mars', '#ff9a66'], ['Jupiter', '#f3e2c0'],
   ['Saturn', '#f0d58e'], ['Uranus', '#b8e8ec'], ['Neptune', '#93b6ff']];
-const MOON_DEG = 10, SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
+export const MOON_DEG = 10;
+const SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
 const RAD = Math.PI / 180;
 const sceneOf = v => new THREE.Vector3(...toScene(eqjToEcl([v.x, v.y, v.z]))).normalize();
 

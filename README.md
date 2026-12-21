@@ -24,6 +24,8 @@ made or endorsed by the original author.
 - A switch at the top shows the sky from Cape Town, Nairobi or Reno over the whole screen, with a pin
   on the 3D Earth for the place, the planets in that sky, and 15° celestial and horizon grids
   (`js/scene/sky.js`). The settings list changes with the view.
+- No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
+  In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.

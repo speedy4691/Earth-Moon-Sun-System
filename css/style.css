@@ -220,9 +220,8 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 @media (pointer: coarse) { .step button { height: 40px; } }
 @media (max-width: 420px) { .steps { display: flex; gap: 6px; } .step { flex: 1 1 auto; } .step button { width: 32px; } }
 @media (max-width: 350px) { .step button { width: 28px; } .step span { font-size: 10px; letter-spacing: 0; } }
-/* the view switch, at the top in the middle (on phones and upright tablets over the time controls,
-   across the screen), and in the view from Earth the places and the caption under it */
-.viewbar { position: absolute; top: var(--gap); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 360px; }
+/* the view switch, just over the time controls, and in the view from Earth the places over it */
+.viewbar { position: absolute; display: flex; flex-direction: column-reverse; align-items: stretch; gap: 6px; }   /* left, width, bottom: placeViewbar in main.js */
 .viewbar .seg { margin: 0; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .viewbar .seg button { padding: 9px 0; }
 .viewbar-row { display: flex; gap: 6px; }
@@ -232,7 +231,8 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sky-view:active { cursor: grabbing; }
 .sky-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 15px/1 var(--serif); letter-spacing: 0.14em; color: rgb(var(--ink-rgb) / 0.9); text-shadow: 0 1px 4px #000; }
 .sky-lbl.minor { font-size: 11px; color: rgb(var(--ink-rgb) / 0.6); }
-.sky-lbl.body { font-size: 13px; color: var(--accent-text); }
+.sky-lbl.body { font-size: 13px; color: var(--accent-text); text-align: center; }
+.sky-lbl.body span { display: inline-block; margin-top: 4px; padding: 4px 8px; background: rgb(var(--panel-rgb) / 0.85); border: 1px solid var(--line); font-size: 14px; letter-spacing: 0.04em; color: var(--text); white-space: nowrap; }
 .sky-lbl.planet { font-size: 11px; letter-spacing: 0.1em; color: rgb(var(--ink-rgb) / 0.8); }
 .sky-note { padding: 7px 12px; text-align: center; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font: 400 16px/1.35 var(--serif); color: var(--text); white-space: nowrap; }
 .sky-when { font: 400 12px/1.4 var(--mono); color: var(--text-3); }
@@ -244,7 +244,6 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 /* in the view from Earth, nothing of the 3D view's own */
 .earth-view #labels, .earth-view #card, .earth-view #outBtn { display: none; }
 @media (max-width: 959px) {
-  .viewbar { left: var(--gl); right: var(--gr); width: auto; transform: none; top: auto; bottom: calc(var(--ctl-h, 110px) + var(--gb) + 8px); }
   .sky-note { white-space: normal; font-size: 14px; padding: 5px 8px; }
   .sky-when { font-size: 11px; }
 }

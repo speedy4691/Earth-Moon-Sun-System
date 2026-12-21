@@ -6,7 +6,7 @@ import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
-import { SkyView, PLACES, phaseName } from './scene/sky.js';
+import { SkyView, PLACES, phaseName, MOON_DEG } from './scene/sky.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -646,7 +646,7 @@ function frame(now) {
 // state.view: 'space' (the 3D view) or 'earth' (the sky from a place, over the whole screen)
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = az => COMPASS[Math.round(az / 45) % 8];
-let skyNoteAt = 0;
+let skyNoteAt = 0, moonOpen = false;   // moonOpen: the Moon's label shows its phase (a click on the Moon)
 const gridEls = new Map();   // the grids' labels, made as first needed
 // the pin on the 3D Earth is kept where the place is in both views; the sky is drawn in the second
 function renderSky() {
@@ -662,7 +662,7 @@ function renderSky() {
   if (vb.top - cr.top > r.h / 2) bottom = Math.min(bottom, vb.top - cr.top); else top = vb.bottom - cr.top;
   top = Math.max(top, document.querySelector('header.time .date-row').getBoundingClientRect().bottom - cr.top);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  sky.frame = { hor: clamp(2 * (bottom - 40) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
+  sky.frame = { hor: clamp(2 * (bottom - 64) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
   sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid };
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
@@ -685,19 +685,15 @@ function renderSky() {
     put(el, state.show.planets && p.alt > -1 && p.seen > 0.2 ? p.dir : null, 14);
     el.style.opacity = Math.min(1, p.seen * 1.4);
   }
-  const now = performance.now();
-  if (now - skyNoteAt < 200) return;
-  skyNoteAt = now;
-  const p = PLACES[sky.place], when = new Intl.DateTimeFormat('en-GB', { timeZone: p.tz, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(state.simMs));
-  const up = sky.moonAlt >= 0 ? `${Math.round(sky.moonAlt)}° up in the ${compass(sky.moonAz)}` : 'below the horizon';
-  $('skyNote').textContent = `Moon: ${phaseName(sky.phase).toLowerCase()}, ${Math.round(sky.lit * 100)}% lit · ${up}`;
-  $('skyWhen').textContent = `${when} in ${sky.place}`;
+  // clicked, the Moon's label also gives its phase and how much of it is lit
+  const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
+  if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
 }
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('skyNoteBox').hidden = !earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth;
   paintSky();
 }
 function paintSky() {
@@ -716,7 +712,8 @@ function wireSky() {
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
   // drag to look around (the view then stops following the Moon), wheel or pinch to zoom
   const v = $('skyView'), pts = new Map();
-  v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+  let press = null;   // where a single press began, to tell a click from a drag
+  v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); press = pts.size === 1 ? [e.clientX, e.clientY] : null; });
   v.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
     if (!p) return;
@@ -733,6 +730,16 @@ function wireSky() {
     sky.az = ((sky.az - dx * k) % 360 + 360) % 360;
     sky.alt = Math.min(85, Math.max(-15, sky.alt + dy * k));
     p[0] = e.clientX; p[1] = e.clientY; wake();
+  });
+  // a click on the Moon shows or hides its phase; a click elsewhere in the sky hides it
+  v.addEventListener('pointerup', e => {
+    if (press && pts.size === 1 && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 5) {
+      const r = v.getBoundingClientRect(), p = sky.project(sky.moonDir, { w: r.width, h: r.height });
+      const R = Math.tan(MOON_DEG * Math.PI / 360) / Math.tan(sky.fov * Math.PI / 360) * r.height / 2;
+      const hit = p && sky.moonAlt > -1 && Math.hypot(e.clientX - r.left - p[0], e.clientY - r.top - p[1]) < R + 12;
+      moonOpen = hit ? !moonOpen : false; wake();
+    }
+    press = null;
   });
   for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, e => pts.delete(e.pointerId));
   v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(15, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
@@ -961,7 +968,16 @@ function setTimeMode(m) {
 }
 const timeEls = { clock: $('clock'), date: $('date'), tz: $('tzLabel'), badge: $('badge') };
 const dayTag = n => n ? `<span class="dtag" title="${n > 0 ? 'the next' : 'the previous'} day">${n > 0 ? '+' : '−'}${Math.abs(n)} d</span>` : '';
+// the view switch sits just over the time controls, as wide as they are, wherever they are
+function placeViewbar() {
+  const a = $('app').getBoundingClientRect(), c = document.querySelector('.timectl').getBoundingClientRect(), vb = $('viewbar').style;
+  const l = (c.left - a.left).toFixed(1) + 'px', w = c.width.toFixed(1) + 'px', b = (a.bottom - c.top + 8).toFixed(1) + 'px';
+  if (vb.left !== l) vb.left = l;
+  if (vb.width !== w) vb.width = w;
+  if (vb.bottom !== b) vb.bottom = b;
+}
 function updateHud() {
+  placeViewbar();
   const d = new Date(state.simMs), utc = timeMode !== 'Local';
   timeEls.clock.textContent = fmtTime(d, utc);
   timeEls.date.textContent = fmtDate(d, utc);
@@ -1052,12 +1068,12 @@ function buildList() {
 const PHONE = matchMedia('(max-width: 959px), (max-height: 480px)');
 let panel = null, beforeSettings = null;   // 'bodies', 'settings' or null (folded)
 function setPanel(v, remember = false) {
+  if (v === 'bodies') v = null;   // this edition has no list of bodies: they are chosen in the view
   panel = v;
   const el = $('bodies');
   el.classList.toggle('folded', !v);
   $('bodyList').hidden = v !== 'bodies';
   $('settings').hidden = v !== 'settings';
-  $('bodiesTab').setAttribute('aria-expanded', v === 'bodies');
   $('settingsTab').setAttribute('aria-expanded', v === 'settings');
   if (remember && !PHONE.matches) try { localStorage.setItem('solarSystem.bodies', v === 'bodies' ? 'open' : 'folded'); } catch {}
   evenPanes();
@@ -1319,11 +1335,10 @@ function wire() {
   // a press outside the open sheet closes it (its own button toggles it instead)
   document.addEventListener('pointerdown', e => {
     const s = openSheetEl();
-    if (s && !s.contains(e.target) && !e.target.closest('#guideBtn, #badge')) closeSheets({ keepPanel: !!e.target.closest('#bodiesTab, #settingsTab') });
+    if (s && !s.contains(e.target) && !e.target.closest('#guideBtn, #badge')) closeSheets({ keepPanel: !!e.target.closest('#settingsTab') });
   }, true);
   $('settingsTab').addEventListener('click', () => panel === 'settings' ? setPanel(null) : openSettings());
   $('hideBtn').addEventListener('click', () => hud.set(true));
-  $('bodiesTab').addEventListener('click', () => setPanel(panel === 'bodies' ? null : 'bodies', true));
   for (const c of document.querySelectorAll('[data-close]')) c.addEventListener('click', () => closeSheets());
   // the info panel changes height when "More data" opens or (on phones) when it expands
   $('more').addEventListener('toggle', () => { hudBoxes = null; });
