@@ -3,30 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Your Solar System</title>
-<meta name="description" content="An interactive 3D model of the Solar System, built from published ephemerides, for any moment between the years 1000 and 3000.">
-<link rel="canonical" href="https://yoursolarsystem.space/">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://yoursolarsystem.space/">
-<meta property="og:title" content="Your Solar System">
-<meta property="og:description" content="An interactive 3D model of the Solar System, built from published ephemerides, for any moment between the years 1000 and 3000.">
-<meta property="og:image" content="https://yoursolarsystem.space/preview.jpg">
-<meta property="og:image:width" content="2400">
-<meta property="og:image:height" content="1260">
-<meta property="og:image:alt" content="The night side of Earth, its city lights and a thin sunlit crescent, with the Sun and the Milky Way beyond">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Your Solar System">
-<meta name="twitter:description" content="An interactive 3D model of the Solar System, built from published ephemerides, for any moment between the years 1000 and 3000.">
-<meta name="twitter:image" content="https://yoursolarsystem.space/preview.jpg">
-<meta name="twitter:image:alt" content="The night side of Earth, its city lights and a thin sunlit crescent, with the Sun and the Milky Way beyond">
+<title>Sun, Earth and Moon</title>
+<meta name="claude:search" content="An interactive 3D model of only the Sun, Earth and Moon for teaching moon phases and eclipses. Drag to orbit the view, change the date and speed, jump to eclipses, and slide between true scale and a compressed overview. Dark space view; an orrery or tellurion.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304050a'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='9' fill='none' stroke='%233a4258' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23e0a34a'/%3E%3Ccircle cx='55' cy='35' r='4' fill='%235f8fd0'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
-<script data-goatcounter="https://lucajanken.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div id="app">
-  <div id="stage" aria-label="3D view of the Solar System. Drag to turn the view, scroll or pinch to zoom." role="img"></div>
+  <div id="stage" aria-label="3D view of the Sun, Earth and Moon. Drag to turn the view, scroll or pinch to zoom." role="img"></div>
   <div id="labels"><div class="hover-ring" id="hoverRing"></div></div>
   <!-- the info card: the selected body's description in a speech bubble, beside it in a close look
        (card.js draws the outline with its tail; main.js places it and fades it in and out) -->
@@ -141,19 +126,18 @@
         <button type="submit" class="btn primary" id="whenOk">Set</button>
       </form>
     </div>
-    <button type="button" class="btn icon" id="eventsBtn" aria-expanded="false" aria-controls="events" aria-label="Eclipses and transits"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="10" cy="6.9" r="4.1" fill="currentColor" stroke="none"/></svg></button>
+    <button type="button" class="btn icon" id="eventsBtn" aria-expanded="false" aria-controls="events" aria-label="Eclipses"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="10" cy="6.9" r="4.1" fill="currentColor" stroke="none"/></svg></button>
     <button type="button" class="btn" id="nowBtn" title="Jump to the present (N)">Now</button>
   </section>
 
   <div class="sheet" id="events" hidden role="dialog" aria-labelledby="evTitle">
     <div class="ev-head">
       <button type="button" class="close" data-close>Close</button>
-      <h2 id="evTitle">Eclipses &amp; transits</h2>
+      <h2 id="evTitle">Eclipses</h2>
       <p>Computed from the ephemeris. Scroll up for earlier events and down for later ones, and choose one to go there. Times are given as the clock shows them.</p>
       <div class="ev-filters" role="group" aria-label="Kinds of event shown">
         <button type="button" class="btn" data-evkind="solar"><i class="k" style="background:#ffd68a"></i>Solar</button>
         <button type="button" class="btn" data-evkind="lunar"><i class="k" style="background:#c8683f"></i>Lunar</button>
-        <button type="button" class="btn" data-evkind="transit"><i class="k" style="background:#9a8f86"></i>Transits</button>
       </div>
     </div>
     <div id="evList">
@@ -170,10 +154,10 @@
     <h3>Getting around</h3>
     <ul class="basics">
       <li><b>Look around.</b> Drag to turn the view; scroll or pinch to zoom; right-drag or drag with two fingers to move it sideways.</li>
-      <li><b>Visit a body.</b> Click it, its label or its name in the <b>Bodies</b> list, and the camera glides over. Choose it again to fly in: a planet first shows its moons and the Sun the inner planets, then the next choice comes in close, where a card beside it tells you about it. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for the whole system. If you have moved the view sideways, choosing it again first brings it back to the centre. The arrow beside a planet lists its moons; choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
+      <li><b>Visit a body.</b> Click it, its label or its name in the <b>Bodies</b> list, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close, where a card beside it tells you about it. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
-      <li><b>Eclipses and transits</b>, the button between the calendar and Now, lists past and coming events. Choose one to watch it.</li>
+      <li><b>Eclipses</b>, the button between the calendar and Now, lists past and coming events. Choose one to watch it.</li>
       <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, moons, the spin axis, the stars, the Milky Way, the Sun’s glare and Earth’s city lights on and off, and set <b>Lock</b>. <b>Body info</b> chooses how a body is described: by a <b>Card</b> beside it when you are close, by the information <b>Panel</b> in the corner, or not at all (<b>None</b>). Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
       <li><b>Hide the interface</b> with the eye beside the clock’s time zone to see only the sky; click or tap empty space to bring it back. Turning, zooming and choosing bodies keep working meanwhile.</li>
     </ul>
@@ -184,8 +168,8 @@
       <dt><kbd>N</kbd></dt><dd>now</dd>
       <dt><kbd>T</kbd></dt><dd>overview ↔ real scale</dd>
       <dt><kbd>H</kbd></dt><dd>hide / show the interface</dd>
-      <dt><kbd>Backspace</kbd></dt><dd>one view out (moons, inner planets, whole system)</dd>
-      <dt><kbd>Esc</kbd></dt><dd>the whole system</dd>
+      <dt><kbd>Backspace</kbd></dt><dd>one view out</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Earth’s whole orbit</dd>
     </dl>
 
     <p class="more-hint">More, for the curious:</p>
@@ -197,7 +181,7 @@
         <li>The speed slider runs from real time (1×) at its left end to about five years per second at its right. Up to 60× the speed is shown as a multiple of real time, faster as simulated time per second (“5 min/s”, “2 d/s”, “1 yr/s”). <b>Play</b> and <b>Pause</b> keep the chosen speed: paused, it is shown dimmed. Running backward keeps the speed too, and marks it with a −.</li>
         <li>The calendar takes dates in the time the clock shows (local or UT). On a phone it opens the phone’s own date picker; on a computer type or pick a date and press <b>Set</b> (or <kbd>Enter</kbd>).</li>
         <li>The button above the clock switches between <b>Local</b> time and <b>Scientific</b>, which shows Universal Time (UT, Earth’s rotation, UT1) and adds TT (the uniform time the planets move by), ΔT = TT − UT and the Julian Date. The model takes UTC to be UT1; the two never differ by more than 0.9 s.</li>
-        <li><b>Night sides</b> (in the settings) adds a light from where you are looking, so night sides and the dark of an eclipse show their surface; the further right, the brighter. It is not real light: the shadows themselves stay exactly where they are. At <b>Real</b>, night sides are black as a camera exposed for daylight sees them; your eye, adapted to the dark, would see the Moon’s dark side faintly lit by Earth (earthshine). <b>Sun glare</b> turns off the glare around the Sun, which helps to see what lies close to it, such as a planet crossing the Sun’s disc.</li>
+        <li><b>Night sides</b> (in the settings) adds a light from where you are looking, so night sides and the dark of an eclipse show their surface; the further right, the brighter. It is not real light: the shadows themselves stay exactly where they are. At <b>Real</b>, night sides are black as a camera exposed for daylight sees them; your eye, adapted to the dark, would see the Moon’s dark side faintly lit by Earth (earthshine). <b>Sun glare</b> turns off the glare around the Sun, which helps to see what lies close to it.</li>
         <li>Up close, a card beside the body describes it. It hangs beside the body, growing and shrinking with it as you zoom and swinging a little behind as you turn the view, and fades away as you zoom out (or far in), and the view moves aside to make room for it where the screen is small. <b>×</b> closes it until you choose a body again. Tap the card anywhere else (<b>More data</b>) to open the information panel with the body’s figures, and the panel’s <b>–</b> goes back to the card.</li>
         <li>Choose <b>Panel</b> under Body info in the settings to have the information panel instead, always there in the corner: it starts folded down to the body’s name; tap it (or <b>+</b>) to open it, and <b>–</b> folds it again. Tap an open panel to show all of its data (<b>More data</b>), and again to hide it.</li>
       </ul>
@@ -205,13 +189,13 @@
 
     <details>
       <summary>Overview and real scale</summary>
-      <p>At <b>real scale</b> the Solar System is almost entirely empty: if the Sun were a grapefruit, Earth would be a grain of sand 13 m away and Neptune 390 m away. This is how the model first opens. The <b>overview</b> shrinks distances and enlarges bodies so everything fits on one screen, and the <b>Scale</b> slider in the settings morphs smoothly between the two, from real scale on the left to the overview on the right. Directions are never distorted, so alignments such as eclipses and conjunctions look right at every setting. Bodies too small to see are marked by their labels; hovering over one circles it.</p>
+      <p>At <b>real scale</b> the Solar System is almost entirely empty: if the Sun were a grapefruit, Earth would be a grain of sand 13 m away. This edition opens in the overview instead. The <b>overview</b> shrinks distances and enlarges bodies so everything fits on one screen, and the <b>Scale</b> slider in the settings morphs smoothly between the two, from real scale on the left to the overview on the right. Directions are never distorted, so alignments such as eclipses look right at every setting. In the overview Earth and the Moon are in true proportion to each other, but both are drawn far too large for their spacing and the Sun far too small, so they can seem to line up when the real shadows miss: check at Real. Bodies too small to see are marked by their labels; hovering over one circles it.</p>
     </details>
 
     <details>
       <summary>Shadows and eclipses</summary>
       <p>Shadows are computed for every point on a surface from the true sizes and distances of the Sun and of the body in the way. They are therefore correct at every scale setting, even when the Moon is drawn closer than it really is. The Sun’s limb darkening is included (the light left in a deep partial shadow comes from the Sun’s redder edge, which tints it brown), and so is the light’s travel time: the sunlight hitting Earth passed the Moon 1.3 s earlier, which moves a solar eclipse 35 km along its track.</p>
-      <p>During a lunar eclipse the Moon turns copper-red, because the only light reaching it has been bent and reddened by Earth’s atmosphere. Saturn’s rings cast shadows on the planet and Saturn casts one on its rings. Jupiter’s moons cast theirs on Jupiter and disappear into its shadow, whose flattened shape is taken into account (it lengthens Io’s eclipses by three minutes). Pluto and Charon eclipse each other only in two seasons of each 248-year orbit, the last in 1985–1990.</p>
+      <p>During a lunar eclipse the Moon turns copper-red, because the only light reaching it has been bent and reddened by Earth’s atmosphere.</p>
       <p>One liberty: where a moon’s shadow falls on its planet, the partial shadow is drawn darker than a light meter would record. On a screen a surface at half light looks almost fully lit, and the Moon’s partial shadow, thousands of km across, would be only a faint smudge; it is deepened a little, and the full shadow, where the eclipse is total, stays the one black core. Where every shadow begins and ends, and the full shadow itself, are exact. Earth’s shadow on the Moon needs no such help and is drawn as measured.</p>
     </details>
 
@@ -220,51 +204,40 @@
       <p>The positions were compared with NASA JPL’s DE440 ephemeris (via Horizons) over 1800–2050:</p>
       <table>
         <tr><th>What</th><th>Largest error, 1800–2050</th></tr>
-        <tr><td>Planets as seen from Earth</td><td>&lt; 25″ (the eye resolves ~60″)</td></tr>
+        <tr><td>Sun and planets as seen from Earth</td><td>&lt; 25″ (the eye resolves ~60″)</td></tr>
         <tr><td>Moon</td><td>&lt; 21 km (12″)</td></tr>
-        <tr><td>Io, Europa, Ganymede, Callisto</td><td>&lt; 900 km (≤ 0.12° of their orbits)</td></tr>
-        <tr><td>Titan · Phobos · Deimos</td><td>&lt; 850 km · 20 km · 56 km</td></tr>
-        <tr><td>Mimas, Enceladus, Tethys, Dione, Rhea</td><td>&lt; 270 km (&lt; 0.1° of their orbits)</td></tr>
-        <tr><td>Iapetus</td><td>&lt; 1,400 km (0.02°)</td></tr>
-        <tr><td>Miranda, Ariel, Umbriel, Titania, Oberon</td><td>&lt; 140 km (&lt; 0.05° of their orbits)</td></tr>
-        <tr><td>Triton · Charon</td><td>&lt; 100 km · 1 km</td></tr>
         <tr><td>Solar eclipses (1919, 1999, 2024, 2027)</td><td>greatest eclipse within 5 km and 5 s of NASA’s canon</td></tr>
       </table>
-      <p>Outside 1800–2050 an <b>Extrapolated</b> tag appears next to the clock. The planets stay good to about an arcminute for centuries; the moons of Mars, Saturn, Neptune and Pluto are extrapolated fits. Uranus’s moons are fitted to JPL’s ephemeris over 1600–2400, all it covers; beyond that Miranda’s and Ariel’s places along their orbits grow uncertain, by tens of degrees by the years 1000 and 3000.</p>
+      <p>Outside 1800–2050 an <b>Extrapolated</b> tag appears next to the clock. Positions there are less certain.</p>
       <p>Earth’s rotation depends on ΔT, the slowly growing lag of Earth’s rotation behind atomic time. The model uses the measured values (telescopic timings since 1657, atomic clocks since 1955) and the official prediction to 2033. Before 1657 ΔT is estimated from historical eclipse records and uncertain by minutes; beyond the 2030s it cannot be predicted well, so eclipse tracks can shift east–west by tens of km.</p>
       <p>Dates before 15 October 1582 are in the Julian calendar, as in historical records and NASA’s eclipse canon. The Gregorian reform then skipped ten days.</p>
     </details>
 
     <details>
       <summary>What the picture shows</summary>
-      <p>The Sun is the only light, so night sides are black, as a camera exposed for daylight sees them (the <b>Night sides</b> slider in the settings lights them); Earth’s night side shows its city lights. Distant worlds are brightened so they stay visible (Neptune receives 1/900 of the sunlight Earth does).</p>
+      <p>The Sun is the only light, so night sides are black, as a camera exposed for daylight sees them (the <b>Night sides</b> slider in the settings lights them); Earth’s night side shows its city lights.</p>
       <p>The Sun’s disc is drawn as it looks in white light through a filter: featureless, darker and redder toward its edge. Around it is the glare it would cause in an eye or a camera exposed for the planets, which drowns the nearby stars; it fades as the disc grows large, as it does in a close or telescope view. Its fine radial streaks are light scattered inside the eye’s lens, and like the real ones they change as you look around. Behind the stars lies the faint glow of the Milky Way, with the Magellanic Clouds and the Andromeda galaxy.</p>
       <p>Earth’s atmosphere is a thin blue haze toward the limb, lit only where sunlight reaches it. The Moon and other dusty airless worlds scatter light back toward the Sun, so a full Moon is evenly bright to its edge instead of shading like a ball. Every moon turns according to the IAU rotation models, including the slight rocking (libration) that keeps the Moon from showing exactly the same face.</p>
-      <p>Each orbit line is the ellipse the body would follow if nothing but its primary pulled on it, fitted to its motion at this instant. Earth’s is the ellipse of the Earth–Moon pair’s centre of mass (4,700 km from Earth’s centre, inside the Earth), drawn through Earth’s centre: Earth itself weaves a few thousand km to either side of it every month. From Saturn outward the ellipses are drawn around the Solar System’s centre of mass, which the Sun itself circles because of Jupiter’s pull.</p>
+      <p>Each orbit line is the ellipse the body would follow if nothing but its primary pulled on it, fitted to its motion at this instant. Earth’s is the ellipse of the Earth–Moon pair’s centre of mass (4,700 km from Earth’s centre, inside the Earth), drawn through Earth’s centre: Earth itself weaves a few thousand km to either side of it every month.</p>
       <p>Some things are representative rather than exact:</p>
       <ul>
-        <li>Cloud patterns on Earth, Venus, Jupiter and the other giants are snapshots (Venus’s clouds do circle the planet every four days, as the real ones do), and sunspots are not shown.</li>
-        <li>The fine structure of Saturn’s rings comes from an image whose opacity is scaled to measured values.</li>
-        <li>Phobos and Deimos are drawn as ellipsoids of their true dimensions.</li>
-        <li>Parts of Charon and Triton, and the northern halves of Uranus’s five large moons, have never been seen, because they were in polar night when New Horizons and Voyager 2 flew past; they are filled in plain grey. Voyager saw Triton’s colours only through orange, violet and ultraviolet filters, so its map is shown in grey, tinted with the moon’s overall colour.</li>
+        <li>Cloud patterns on Earth are a snapshot, and sunspots are not shown.</li>
       </ul>
     </details>
 
     <details>
       <summary>Sources and credits</summary>
       <ul>
-        <li>Ephemerides: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> (Don Cross, MIT): VSOP87, Brown’s lunar theory (Improved Lunar Ephemeris), Lainey L1.2; satellite fits to <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener">JPL Horizons</a>.</li>
+        <li>Ephemerides: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> (Don Cross, MIT): VSOP87, Brown’s lunar theory (Improved Lunar Ephemeris), compared with <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener">JPL Horizons</a>.</li>
         <li>Rotation: IAU WGCCRE 2015 (Archinal et al. 2018), for the moons via NASA NAIF’s pck00011 kernel. ΔT: US Naval Observatory and IERS.</li>
-        <li>Physics of the picture: lunar–Lambert photometry (McEwen 1991); Saturn’s ring optical depths (Colwell et al. 2009); Danjon’s rule for Earth’s shadow.</li>
+        <li>Physics of the picture: lunar–Lambert photometry (McEwen 1991); Danjon’s rule for Earth’s shadow.</li>
         <li>Stars: Yale Bright Star Catalogue, 5th ed. (Hoffleit &amp; Warren, via CDS). Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, from Hipparcos-2, Tycho-2 and Gaia DR2 (ESA/Gaia/DPAC).</li>
-        <li>Venus, Jupiter, Uranus, Saturn’s rings, Earth’s clouds and night lights: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0), based on NASA data; their Neptune too, recoloured to its true pale greenish blue (Irwin et al. 2024).</li>
-        <li>Earth: NASA Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory), one map per month, with sea ice from the NSIDC Sea Ice Index. Moon: NASA SVS CGI Moon Kit (LRO). Mars: USGS Viking MDIM 2.1 mosaic, coloured after Hubble’s true-colour Mars. Mercury: MESSENGER MDIS basemap (NASA / JHUAPL / Carnegie, USGS). Saturn: Hubble OPAL program (NASA / ESA / STScI, PI Simon), August 2025. Colours calibrated to the planets’ measured albedos (Mallama et al. 2017).</li>
-        <li>Io, Ganymede, Callisto, Europa, Phobos: USGS Astrogeology / NASA / JPL Voyager and Galileo global mosaics (public domain); Callisto’s patchwork look is the uneven coverage of those missions. Deimos: Philip Stooke’s Viking, Mariner 9 and HiRISE mosaic (NASA PDS). Pluto: NASA / JHUAPL / SwRI, New Horizons (public domain). Charon: USGS Astrogeology New Horizons LORRI/MVIC global mosaic; Triton: USGS Astrogeology Voyager 2 global color mosaic; Miranda, Ariel, Umbriel, Titania, Oberon: USGS Astrogeology (Tammy Becker) / NASA / JPL Voyager 2 mosaics (all public domain). Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus: Cassini global color maps, 2014 (NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute), shown in their brightness only, tinted with each moon’s overall colour, as their colours were enhanced.</li>
-        <li>Rendering: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT). Fonts: EB Garamond and IBM Plex Mono (OFL).</li>
+        <li>Earth’s clouds and night lights: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, used unchanged from the original site), based on NASA data.</li>
+        <li>Earth: NASA Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory), one map per month, with sea ice from the NSIDC Sea Ice Index. Moon: NASA SVS CGI Moon Kit (LRO).</li>
+        <li>Rendering: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT). Fonts: EB Garamond and IBM Plex Mono (<a href="https://openfontlicense.org/" target="_blank" rel="noopener">SIL Open Font License</a>).</li>
       </ul>
-      <p>Made by Luca Janken. The source code is on <a href="https://github.com/LucaJanken/your-solar-system" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p>Adapted from <a href="https://yoursolarsystem.space/" target="_blank" rel="noopener">Your Solar System</a> by Luca Janken (<a href="https://github.com/LucaJanken/your-solar-system" target="_blank" rel="noopener">source on GitHub</a>, MIT licence). Changed here: the other planets and moons are removed, the Moon is drawn at its true size relative to Earth, and it opens on Earth and the Moon in the overview scale. This is an independent edit, not made or endorsed by the original author.</p>
     </details>
-    <p class="guide-foot">This website is free and has no ads. If it’s useful to you and you’d like to support the project, you can <a href="https://ko-fi.com/lucajanken" target="_blank" rel="noopener">buy me a coffee ☕</a>.</p>
   </div>
 
   <div id="toast" role="status"></div>

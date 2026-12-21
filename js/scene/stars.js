@@ -45,7 +45,7 @@ export class Stars {
     this.showMilkyWay = true;   // the diffuse background
     this.glare = { uDim: { value: 0 }, uSunDir: { value: new THREE.Vector3(1, 0, 0) } };
     this.milkyWay();
-    this.ready = fetch('data/stars.bin').then(r => r.arrayBuffer()).then(buf => this.build(buf)).catch(e => console.warn('stars', e));
+    this.ready = fetch('data/stars.json').then(r => r.json()).then(j => Uint8Array.from(atob(j.base64), c => c.charCodeAt(0)).buffer).then(buf => this.build(buf)).catch(e => console.warn('stars', e));
   }
 
   build(buf) {

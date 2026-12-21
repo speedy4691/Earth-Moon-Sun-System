@@ -32,7 +32,9 @@ const MOON_BUDGET = { Earth: 2.9, Mars: 2.9, Jupiter: 10.6, Uranus: 10, Neptune:
 const LOG_LAYOUT = { Saturn: { k: 6 } };
 
 const geo = (a, b, s) => a * Math.pow(b / a, s);
-const sizeC = Rkm => 1.6 * Math.pow(Rkm / 6371, 0.32);
+// Earth's size is the reference: the Moon is drawn in true proportion to it (0.27 as wide), so that
+// it lines up with Earth no more often than it must; only the Sun's size is compressed.
+const sizeC = Rkm => 1.6 * (Rkm < 6371 ? Rkm / 6371 : Math.pow(Rkm / 6371, 0.32));
 // overview distance of a moon on its mean orbit, scene units
 function overviewMoon(name, parent, parentRkm) {
   const a = MEAN_A[name], L = LOG_LAYOUT[parent];

@@ -13,7 +13,7 @@
 // `shape` is [equatorial, equatorial, polar] radii, or the three semi-axes for the irregular moons
 // (longest axis pointing at the parent planet).
 
-export const BODIES = [
+const ALL_BODIES = [
   {
     name: 'Sun', type: 'Star · G2V', parent: null, color: '#ffd68a',
     shape: [695700, 695700, 695700], massKg: 1.9885e30,
@@ -229,6 +229,10 @@ export const BODIES = [
     desc: 'Half as wide as Pluto and an eighth of its mass, so the two circle a point in the space between them, 2,100 km outside Pluto, every 6.4 days, each always turning the same face to the other. Its reddish north pole is stained by gas escaping from Pluto.',
   },
 ];
+
+// This edition shows only these three bodies.
+const SHOWN = new Set(['Sun', 'Earth', 'Moon']);
+export const BODIES = ALL_BODIES.filter(b => SHOWN.has(b.name));
 
 export const BY_NAME = Object.fromEntries(BODIES.map(b => [b.name, b]));
 

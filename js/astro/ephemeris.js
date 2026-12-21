@@ -39,7 +39,7 @@ export function eqjToEcl(v) {
   ];
 }
 
-const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
+const PLANETS = ['Earth'];
 const GALILEAN = { Io: 'io', Europa: 'europa', Ganymede: 'ganymede', Callisto: 'callisto' };
 // bodies whose spin axis astronomy-engine knows (IAU); the rest are tidally locked moons
 const IAU_AXIS = new Set(['Sun', 'Moon', ...PLANETS]);
@@ -100,12 +100,14 @@ export function snapshot(when) {
   const moon = stateKm(A.GeoMoonState(time));
   bodies.Moon = { pos: add(bodies.Earth.pos, moon.pos), vel: add(bodies.Earth.vel, moon.vel), rel: moon };
 
-  const jm = A.JupiterMoons(time);
+  const jm = BY_NAME.Jupiter && A.JupiterMoons(time);
   for (const [name, key] of Object.entries(GALILEAN)) {
+    if (!BY_NAME[name]) continue;
     const rel = stateKm(jm[key]);
     bodies[name] = { pos: add(bodies.Jupiter.pos, rel.pos), vel: add(bodies.Jupiter.vel, rel.vel), rel };
   }
   for (const name of FITTED) {
+    if (!BY_NAME[name]) continue;
     const s = satelliteState(name, time.tt);
     const rel = { pos: eqjToEcl(s.pos), vel: eqjToEcl(s.vel) };
     if (name === 'Charon') plutoAboutBarycentre(bodies, rel);

@@ -127,7 +127,7 @@ const drawnRadius = (name, sc = scale) => sc.size(meanRadius(BY_NAME[name]));
 // folded (see outStep).
 const SYSTEM_ELEV = 0.30;
 const SYSTEM_DIR = new THREE.Vector3(0, Math.sin(SYSTEM_ELEV), -Math.cos(SYSTEM_ELEV));
-const systemDistance = (sc = scale, folded = false) => frameDistance(1.08 * sc.helio(30.1 * AU_KM), folded);
+const systemDistance = (sc = scale, folded = false) => frameDistance(1.08 * sc.helio(1.02 * AU_KM), folded);
 // The view of the inner planets: Mars's orbit, out to its aphelion (1.666 AU), framed alike. For the
 // Sun, and for the inner planets and their moons (only on the way out), around them: the frame then
 // reaches as much farther as the planet is drawn from the Sun, so Mars's orbit still fits. 0 for
@@ -136,7 +136,7 @@ const INNER = new Set(['Mercury', 'Venus', 'Earth', 'Mars']);
 function innerDistance(name, sc = scale, folded = false) {
   const def = BY_NAME[name], p = name === 'Sun' || def.parent === 'Sun' ? name : def.parent;
   if (p !== 'Sun' && !INNER.has(p)) return 0;
-  return frameDistance(1.08 * sc.helio(1.666 * AU_KM) + (p === 'Sun' ? 0 : sc.helio(Math.hypot(...snap.bodies[p].pos))), folded);
+  return frameDistance(1.08 * sc.helio(1.02 * AU_KM) + (p === 'Sun' ? 0 : sc.helio(Math.hypot(...snap.bodies[p].pos))), folded);
 }
 // the tangents of the half-angles across and up that the part of the screen the panels leave free
 // spans around the focus (which is in the middle of it); with `folded`, as if the bodies list were
@@ -191,9 +191,9 @@ function closeSpan() {
 // wherever the view is centred (the orbit can reach that much farther from an outer planet).
 function maxDistance() {
   const W = stage.clientWidth || 1, H = stage.clientHeight || 1, t = view.controls.target, o = view.origin;
-  const r = scale.helio(50 * AU_KM) + Math.hypot(t.x + o[0], t.y + o[1], t.z + o[2]);   // + the Sun's distance from the target
+  const r = scale.helio(1.5 * AU_KM) + Math.hypot(t.x + o[0], t.y + o[1], t.z + o[2]);   // + the Sun's distance from the target
   const side = Math.min(W, H, free.bottom - free.top);
-  return Math.max(3.2 * scale.helio(50 * AU_KM), 1.15 * r / Math.sin(Math.atan(Math.tan(DEFAULT_FOV * Math.PI / 360) * side / H)));
+  return Math.max(3.2 * scale.helio(1.5 * AU_KM), 1.15 * r / Math.sin(Math.atan(Math.tan(DEFAULT_FOV * Math.PI / 360) * side / H)));
 }
 // On phones the clock covers the top of the screen and the information panel and time controls
 // the lower half, right where the focused body would be. The projection is shifted (a view offset,
@@ -315,12 +315,11 @@ const aimedDistance = () => view.tween ? view.tween.toDist : view.distance() * M
 // their moons the inner planets. Kept in increasing order. `folded` as for systemDistance.
 function presets(name, out = false, sc = scale, folded = false) {
   const list = [['close', closeDistance(name, sc)]];
-  if (name === 'Sun') list.push(['inner', innerDistance(name, sc, folded)]);
-  else {
+  if (name !== 'Sun') {
     if (out || BY_NAME[name].parent === 'Sun') { const m = moonsDistance(name, sc, folded); if (m) list.push(['moons', m]); }
-    if (out) { const i = innerDistance(name, sc, folded); if (i) list.push(['inner', i]); }
   }
-  list.push(['system', systemDistance(sc, folded)]);
+  // Earth's whole orbit, framed around the body in the centre
+  list.push(['system', innerDistance(name, sc, folded)]);
   return list.filter((p, i) => i === 0 || i === list.length - 1 || (p[1] > list[i - 1][1] && p[1] < list[list.length - 1][1]));
 }
 // How near the camera must be for moving on from a body to go to the next one's entry view (the last
@@ -333,7 +332,7 @@ const reachDistance = name => { const p = presets(name, true); return p[p.length
 // they are framed (opening it frames the wider views up to a third farther out, so that they keep
 // clear of it): judged by the views as framed now, opening the list or the settings over a view
 // framed with it folded made the chip offer the same view again. It leads to the view as framed now.
-const OUT_LABELS = { moons: 'Moons', inner: 'Inner planets', system: 'Whole system' };
+const OUT_LABELS = { moons: 'Earth & Moon', system: 'Whole orbit' };
 function outStep() {
   const d = aimedDistance();
   const step = presets(view.focus, true, scale, true).find(p => p[0] !== 'close' && p[1] > d * 1.1);
@@ -359,7 +358,7 @@ function paintOut() {
   btn.classList.toggle('off', !step);
   if (step) {
     btn.querySelector('span').textContent = OUT_LABELS[kind];
-    btn.setAttribute('aria-label', 'Zoom out to ' + (kind === 'moons' ? 'the moons' : kind === 'inner' ? 'the inner planets' : 'the whole system'));
+    btn.setAttribute('aria-label', 'Zoom out to ' + (kind === 'moons' ? 'Earth and the Moon' : 'the whole orbit'));
   }
   hudBoxes = null;
 }
@@ -415,8 +414,6 @@ function mapDistance(name, d, s0, s1) {
     sc => closeDistance(name, sc),
     sc => moonsDistance(name, sc),
     sc => innerDistance(name, sc),
-    sc => systemDistance(sc),
-    sc => systemDistance(sc) * sc.helio(0.387 * AU_KM) / sc.helio(30.1 * AU_KM),
   ];
   const pts = [];   // [log distance at s0, at s1], increasing in both
   const below = (p, q) => p[0] < q[0] - 1e-6 && p[1] < q[1] - 1e-6;
@@ -870,7 +867,7 @@ function updateHud() {
 // system opened by selection closes again when a body of another system is selected, so going
 // through the planets one by one leaves only the current one open; one opened with its arrow
 // stays open until its arrow closes it.
-const openSystems = new Set();
+const openSystems = new Set(['Earth']);   // the Moon is always listed
 let autoOpened = null;   // the system that selection opened (none if it was open already)
 function openSystemOf(name) {
   const sys = systemOf(name);
@@ -895,7 +892,7 @@ function buildList() {
     btn.addEventListener('click', () => select(def.name, true));
     li.appendChild(btn);
     const nMoons = BODIES.filter(b => b.parent === def.name).length;
-    if (nMoons && def.name !== 'Sun') {
+    if (false) {   // no arrow: there is only one moon to list
       const exp = document.createElement('button');
       exp.type = 'button';
       exp.className = 'exp';
@@ -972,7 +969,7 @@ function paintList() {
 // A list that opens at the displayed date and grows in both directions as it is scrolled: each end
 // that comes within reach asks for one more step of events. The searches run in a worker, one step
 // at a time, so scrolling never waits for them.
-const EV_KINDS = ['solar', 'lunar', 'transit'];
+const EV_KINDS = ['solar', 'lunar'];
 const EV_COLOR = { solar: BY_NAME.Sun.color, lunar: '#c8683f' };   // the Sun; the eclipsed Moon's copper
 let evKinds = new Set(EV_KINDS);
 try { const k = JSON.parse(localStorage.getItem('solarSystem.evKinds')); if (Array.isArray(k)) evKinds = new Set(k.filter(x => EV_KINDS.includes(x))); } catch {}
@@ -1545,13 +1542,14 @@ setPanel(bodiesOpen ? 'bodies' : null);
 wire();
 setTimeMode(timeMode);
 setNightLight(state.nightLight);
+setScale(0, false);   // start compressed, so all three bodies can be seen together
 restoreSettings();
 const fromUrl = readUrl();
 refreshSnap();
 computeDisplay();
 measureFree();
 camera.position.copy(SYSTEM_DIR).multiplyScalar(systemDistance());
-select(fromUrl.sel || 'Sun', false);
+select(fromUrl.sel || 'Earth', false);
 if (fromUrl.focus) {
   view.setFocus(fromUrl.focus, disp, { dist: focusDistance(fromUrl.focus), ms: 1 });
   if (fromUrl.cam.length === 3 && fromUrl.cam.every(Number.isFinite)) {
@@ -1560,6 +1558,12 @@ if (fromUrl.focus) {
     camera.position.set(...fromUrl.cam);
   }
   if (fromUrl.fov > 0 && fromUrl.fov < 120) { camera.fov = fromUrl.fov; camera.updateProjectionMatrix(); }
+}
+else {
+  // start on Earth and the Moon, from behind and above, with the Sun beyond them
+  const e = new THREE.Vector3(...disp.Earth).setY(0).normalize();
+  const dir = e.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.92).multiplyScalar(Math.cos(0.42)).setY(Math.sin(0.42));
+  view.setFocus('Earth', disp, { dist: moonsDistance('Earth') * 1.6, dir, ms: 1 });
 }
 paintToggles();
 settingsRestored = true;
