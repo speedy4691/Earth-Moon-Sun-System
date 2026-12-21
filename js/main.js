@@ -1105,7 +1105,8 @@ function restoreSettings() {
     const v = JSON.parse(localStorage.getItem(SETTINGS_KEY));
     if (v && typeof v === 'object') {
       // only switches that still exist, so a renamed or removed one falls back to its default
-      if (v.show) for (const k of Object.keys(state.show)) if (typeof v.show[k] === 'boolean') state.show[k] = v.show[k];
+      // (moons and glare have no switch in this edition: always on, whatever was saved before)
+      if (v.show) for (const k of Object.keys(state.show)) if (k !== 'moons' && k !== 'glare' && typeof v.show[k] === 'boolean') state.show[k] = v.show[k];
       if (typeof v.lock === 'boolean') view.lock = v.lock;
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
