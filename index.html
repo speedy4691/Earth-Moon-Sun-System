@@ -70,9 +70,11 @@
         <button type="button" class="check" role="checkbox" data-toggle="axis" aria-checked="true">Spin axis<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="stars" aria-checked="true">Stars<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="milkyWay" aria-checked="true">Milky Way<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="constellations" aria-checked="true">Constellations<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true">Cities<i></i></button>
         <button type="button" class="check" role="checkbox" data-toggle="lock" aria-checked="true">Lock<i></i></button>
+        <h2 class="sub">Constellations</h2>
+        <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Boundaries<i></i></button>
+        <button type="button" class="check" role="checkbox" data-toggle="figures" aria-checked="true">Lines<i></i></button>
         <!-- the sliders: reality at the left end of each, a clearer but less real view to the right -->
         <h2 class="slider-title" id="scaleTitle">Scale</h2>
         <!-- real scale on the left, the overview on the right (the input's value is 1 − scale) -->
@@ -151,7 +153,7 @@
       <li><b>Visit a body.</b> Click it, its label or its name in the <b>Bodies</b> list, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
-      <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, the spin axis, the stars, the Milky Way, the constellations and Earth’s city lights on and off, and set <b>Lock</b>. Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
+      <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, the spin axis, the stars, the Milky Way, the constellations’ boundaries and lines, and Earth’s city lights on and off, and set <b>Lock</b>. Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
       <li><b>Step through time.</b> The − and + buttons under the speed slider move the clock back or forward by one hour, one day or one calendar month. Pause first to compare one moment with the next. A calendar month is a day or two longer than the Moon’s 29.5-day cycle of phases, so the phase shifts a little with each month.</li>
       <li><b>Hide the interface</b> with the eye beside the clock’s time zone to see only the sky; click or tap empty space to bring it back. Turning, zooming and choosing bodies keep working meanwhile.</li>
     </ul>
@@ -209,7 +211,7 @@
       <summary>What the picture shows</summary>
       <p>The Sun is the only light, so night sides are black, as a camera exposed for daylight sees them (the <b>Night sides</b> slider in the settings lights them); Earth’s night side shows its city lights.</p>
       <p>The Sun’s disc is drawn as it looks in white light through a filter: featureless, darker and redder toward its edge. Around it is the glare it would cause in an eye or a camera exposed for the planets, which drowns the nearby stars; it fades as the disc grows large, as it does in a close or telescope view. Its fine radial streaks are light scattered inside the eye’s lens, and like the real ones they change as you look around. The stars are in their real places, but the bright ones are drawn larger, and the Milky Way brighter, than the eye would see them, so that they show on a classroom screen. Behind the stars lies the glow of the Milky Way, with the Magellanic Clouds and the Andromeda galaxy.</p>
-      <p>The constellations are shown by their official boundaries, which divide the whole sky into 88 areas. The 13 in gold are those the Sun passes through in a year, seen from Earth: the twelve of the zodiac and Ophiuchus. At night we look away from the Sun, so the ones in view change through the year.</p>
+      <p>The constellations are shown by their official boundaries, which divide the whole sky into 88 areas, and by lines joining their main stars, the shapes they are known by. The names show with either. The 13 in gold are those the Sun passes through in a year, seen from Earth: the twelve of the zodiac and Ophiuchus. At night we look away from the Sun, so the ones in view change through the year.</p>
       <p>Earth’s atmosphere is a thin blue haze toward the limb, lit only where sunlight reaches it. The Moon and other dusty airless worlds scatter light back toward the Sun, so a full Moon is evenly bright to its edge instead of shading like a ball. Every moon turns according to the IAU rotation models, including the slight rocking (libration) that keeps the Moon from showing exactly the same face.</p>
       <p>Each orbit line is the ellipse the body would follow if nothing but its primary pulled on it, fitted to its motion at this instant. Earth’s is the ellipse of the Earth–Moon pair’s centre of mass (4,700 km from Earth’s centre, inside the Earth), drawn through Earth’s centre: Earth itself weaves a few thousand km to either side of it every month.</p>
       <p>Some things are representative rather than exact:</p>
@@ -223,7 +225,7 @@
       <ul>
         <li>Ephemerides: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> (Don Cross, MIT): VSOP87, Brown’s lunar theory (Improved Lunar Ephemeris), compared with <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener">JPL Horizons</a>.</li>
         <li>Rotation: IAU WGCCRE 2015 (Archinal et al. 2018), for the moons via NASA NAIF’s pck00011 kernel. ΔT: US Naval Observatory and IERS.</li>
-        <li>Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine.</li>
+        <li>Constellation lines: d3-celestial (Olaf Frohn, BSD licence). Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine.</li>
           <li>Physics of the picture: lunar–Lambert photometry (McEwen 1991); Danjon’s rule for Earth’s shadow.</li>
         <li>Stars: Yale Bright Star Catalogue, 5th ed. (Hoffleit &amp; Warren, via CDS). Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, from Hipparcos-2, Tycho-2 and Gaia DR2 (ESA/Gaia/DPAC).</li>
         <li>Earth’s clouds and night lights: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, used unchanged from the original site), based on NASA data.</li>

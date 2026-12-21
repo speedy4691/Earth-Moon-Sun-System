@@ -1,4 +1,4 @@
-// The constellations' official boundaries and names, drawn on the sky with the stars (at infinity, so
+// The constellations' official boundaries, their stick figures and their names, drawn on the sky with the stars (at infinity, so
 // every body passes in front of them). The 13 that the Sun passes through in a year are drawn in gilt,
 // the rest in blue.
 
@@ -6,21 +6,26 @@ import * as THREE from '../../vendor/three.min.js';
 import { eqjToEcl } from '../astro/ephemeris.js';
 import { toScene } from './scale.js';
 import { B1875_TO_J2000 as M, NAMES, BORDERS } from '../data/constellations.js';
+import { LINES } from '../data/constellation-lines.js';
 
 const RAD = Math.PI / 180, RADIUS = 4.5;
 const SUN_PATH = { line: 0xd8b25e, lineOpacity: 0.6, text: '#f0d28c' };
 const OTHER = { line: 0x6f8fc4, lineOpacity: 0.38, text: '#a9bfe6' };
+const FIGURE = { line: 0xdfe6f2, lineOpacity: 0.55 };   // the stick figures: pale, over the boundaries
 const TEXT_PX = 13, TEXT_SCALE = 3;   // letter height on screen, and how much finer the texture is
 
 // right ascension and declination of 1875 (degrees) → a point on the sky in the scene
-function place(ra, dec) {
+function place(ra, dec, j2000 = false) {
   const a = ra * RAD, d = dec * RAD, v = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
-  return toScene(eqjToEcl(M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]))).map(x => x * RADIUS);
+  return toScene(eqjToEcl(j2000 ? v : M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]))).map(x => x * RADIUS);
 }
 
 export class Constellations {
   constructor() {
     this.group = new THREE.Group();
+    this.boundaries = new THREE.Group();
+    this.figures = new THREE.Group();
+    this.group.add(this.boundaries, this.figures);
     for (const [style, onPath] of [[OTHER, 0], [SUN_PATH, 1]]) {
       const pos = [];
       for (let k = 0; k < BORDERS.length; k += 5) {
@@ -40,8 +45,16 @@ export class Constellations {
         color: style.line, opacity: style.lineOpacity, transparent: true, depthTest: false, depthWrite: false,
       }));
       lines.frustumCulled = false;
-      this.group.add(lines);
+      this.boundaries.add(lines);
     }
+    // the stick figures: straight from star to star (great circles; each line spans a few degrees)
+    const pos = [];
+    for (let k = 0; k < LINES.length; k += 4) pos.push(...place(LINES[k], LINES[k + 1], true), ...place(LINES[k + 2], LINES[k + 3], true));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    const fig = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: FIGURE.line, opacity: FIGURE.lineOpacity, transparent: true, depthTest: false, depthWrite: false }));
+    fig.frustumCulled = false; fig.renderOrder = 1;
+    this.figures.add(fig);
     this.names = [];
     // drawn once the page's lettering has loaded (or without it, if it cannot)
     const font = `500 ${TEXT_PX * TEXT_SCALE}px "EB Garamond"`;
@@ -67,6 +80,13 @@ export class Constellations {
       this.group.add(s); this.names.push(s);
     }
     this.pixel = 0;
+  }
+
+  /** show the boundaries and the stick figures; the names show with either */
+  show(boundaries, figures) {
+    this.boundaries.visible = boundaries; this.figures.visible = figures;
+    for (const s of this.names) s.visible = boundaries || figures;
+    this.group.visible = boundaries || figures;
   }
 
   /** keep the names the same size on screen, for a view of vertical field `fov` (degrees), `height` px high */

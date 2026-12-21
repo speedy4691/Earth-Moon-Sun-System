@@ -69,7 +69,8 @@ export class Stars {
     this.epochYear = null;
     this.showStars = true;      // the catalogue's stars
     this.showMilkyWay = true;   // the diffuse background
-    this.showConstellations = true;   // their boundaries and names
+    this.showBoundaries = true;   // the constellations' boundaries
+    this.showFigures = true;      // and their stick figures (the names show with either)
     this.constellations = new Constellations();
     this.scene.add(this.constellations.group);
     this.glare = { uDim: { value: 0 }, uSunDir: { value: new THREE.Vector3(1, 0, 0) } };
@@ -180,10 +181,10 @@ export class Stars {
   setGlare(amount, dir) { this.glare.uDim.value = amount; this.glare.uSunDir.value.copy(dir); }
 
   render(renderer, mainCamera, pixelRatio) {
-    if (!this.showStars && !this.showMilkyWay && !this.showConstellations) return;
+    if (!this.showStars && !this.showMilkyWay && !this.showBoundaries && !this.showFigures) return;
     if (this.points) this.points.visible = this.showStars;
     this.sky.visible = this.showMilkyWay;
-    this.constellations.group.visible = this.showConstellations;
+    this.constellations.show(this.showBoundaries, this.showFigures);
     this.constellations.resize(mainCamera.fov, renderer.domElement.clientHeight);
     this.camera.quaternion.copy(mainCamera.quaternion);
     // the same projection as the main camera, including its view offset (see main.js)

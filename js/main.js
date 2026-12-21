@@ -32,7 +32,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, constellations: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -572,7 +572,8 @@ function frame(now) {
   stars.setEpoch((snap.tt) / 365.25);
   stars.showStars = state.show.stars;
   stars.showMilkyWay = state.show.milkyWay;
-  stars.showConstellations = state.show.constellations;
+  stars.showBoundaries = state.show.boundaries;
+  stars.showFigures = state.show.figures;
   shared.nightOn.value = state.show.cities ? 1 : 0;
   shared.bright.value = NIGHT_LIGHT_MAX * nightShown ** 2;
 
