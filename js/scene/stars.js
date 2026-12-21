@@ -14,6 +14,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { eqjToEcl } from '../astro/ephemeris.js';
 import { toScene } from './scale.js';
 import { ADD_KEEP_ALPHA } from './glare.js';
+import { Constellations } from './constellations.js';
 
 // B−V colour index → approximate sRGB, through effective temperature (Ballesteros 2012) and a
 // Planck-curve fit (Tanner Helland), then desaturated: the eye sees star colours only faintly
@@ -68,6 +69,9 @@ export class Stars {
     this.epochYear = null;
     this.showStars = true;      // the catalogue's stars
     this.showMilkyWay = true;   // the diffuse background
+    this.showConstellations = true;   // their boundaries and names
+    this.constellations = new Constellations();
+    this.scene.add(this.constellations.group);
     this.glare = { uDim: { value: 0 }, uSunDir: { value: new THREE.Vector3(1, 0, 0) } };
     this.milkyWay();
     this.ready = fetch('data/stars.json').then(r => r.json()).then(j => Uint8Array.from(atob(j.base64), c => c.charCodeAt(0)).buffer).then(buf => this.build(buf)).catch(e => console.warn('stars', e));
@@ -176,9 +180,11 @@ export class Stars {
   setGlare(amount, dir) { this.glare.uDim.value = amount; this.glare.uSunDir.value.copy(dir); }
 
   render(renderer, mainCamera, pixelRatio) {
-    if (!this.showStars && !this.showMilkyWay) return;
+    if (!this.showStars && !this.showMilkyWay && !this.showConstellations) return;
     if (this.points) this.points.visible = this.showStars;
     this.sky.visible = this.showMilkyWay;
+    this.constellations.group.visible = this.showConstellations;
+    this.constellations.resize(mainCamera.fov, renderer.domElement.clientHeight);
     this.camera.quaternion.copy(mainCamera.quaternion);
     // the same projection as the main camera, including its view offset (see main.js)
     const v = mainCamera.view && mainCamera.view.enabled ? mainCamera.view : null, off = v ? v.offsetY / v.fullHeight : 0;

@@ -32,7 +32,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, constellations: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -572,6 +572,7 @@ function frame(now) {
   stars.setEpoch((snap.tt) / 365.25);
   stars.showStars = state.show.stars;
   stars.showMilkyWay = state.show.milkyWay;
+  stars.showConstellations = state.show.constellations;
   shared.nightOn.value = state.show.cities ? 1 : 0;
   shared.bright.value = NIGHT_LIGHT_MAX * nightShown ** 2;
 
@@ -1146,6 +1147,7 @@ function wire() {
   THREE.DefaultLoadingManager.onProgress = () => wake();
   bodies.onChange = () => wake();
   stars.ready.then(() => wake());
+  stars.constellations.ready.then(() => wake());
   // (and the card's size, which planCard measures)
   document.fonts && document.fonts.ready.then(() => { labels.remeasure(); hudBoxes = null; wake(); });
 
@@ -1364,8 +1366,11 @@ if (fromUrl.focus) {
 else {
   // start on Earth and the Moon, from behind and above, with the Sun beyond them
   const e = new THREE.Vector3(...disp.Earth).setY(0).normalize();
-  const dir = e.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.92).multiplyScalar(Math.cos(0.42)).setY(Math.sin(0.42));
-  view.setFocus('Earth', disp, { dist: moonsDistance('Earth') * 1.6, dir, ms: 1 });
+  const dir = e.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.7).multiplyScalar(Math.cos(0.42)).setY(Math.sin(0.42));
+  // close enough that turning the view about Earth keeps the camera at least two Sun radii from the
+  // Sun (at 1.6 times this the camera passed through the Sun when turned toward it)
+  const sunGap = new THREE.Vector3(...disp.Sun).distanceTo(new THREE.Vector3(...disp.Earth)) - 2 * drawnRadius('Sun');
+  view.setFocus('Earth', disp, { dist: Math.min(moonsDistance('Earth') * 1.25, sunGap), dir, ms: 1 });
 }
 paintToggles();
 settingsRestored = true;

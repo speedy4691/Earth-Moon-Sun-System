@@ -18,6 +18,7 @@ made or endorsed by the original author.
 - Buttons step the clock by one hour, day or calendar month.
 - The pop-up descriptions of the bodies are switched off (`info` in `state`, `js/main.js`).
 - The bright stars are drawn larger and the Milky Way brighter (`js/scene/stars.js`).
+- The official constellation boundaries and names are drawn on the sky, those on the Sun's path in gold.
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.
@@ -48,6 +49,7 @@ Then open http://localhost:8000/.
 - [three.js](https://threejs.org) (MIT)
 - Positions compared by the original author with JPL Horizons; rotation from IAU models; ΔT from USNO/IERS
 - Stars: Yale Bright Star Catalogue, 5th ed. (via CDS)
+- Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine's table
 - Milky Way: NASA/GSFC Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (Hipparcos-2, Tycho-2, Gaia DR2: ESA/Gaia/DPAC)
 - Earth: NASA Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory), with sea ice from the NSIDC Sea Ice Index (G02135, version 4)
 - Earth's clouds and night lights: [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), used unchanged from the original site
