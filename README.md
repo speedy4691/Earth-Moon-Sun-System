@@ -17,6 +17,7 @@ made or endorsed by the original author.
   (Shift + drag turns, for trackpads). Touch is unchanged.
 - Buttons step the clock by one hour, day or calendar month.
 - The pop-up descriptions of the bodies are switched off (`info` in `state`, `js/main.js`).
+- The bright stars are drawn larger and the Milky Way brighter (`js/scene/stars.js`).
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.

@@ -75,11 +75,13 @@ export class Stars {
         uniform float uPx; uniform float uGain; uniform float uDim; uniform vec3 uSunDir;
         varying vec3 vCol; varying float vA;
         void main() {
-          // perceived size grows slowly with flux; faint stars stay 1 px and fade instead
-          float s = clamp(5.2 - 0.62 * aMag, 1.0, 8.0);
+          // Drawn larger than the original's, for a classroom screen, and the bright stars most of all,
+          // so that the constellations stand out (it was 5.2 - 0.62 m px, at least 1). Faint stars stay
+          // near 1 px and fade instead.
+          float s = clamp(7.6 - 1.05 * aMag, 1.2, 10.0);
           float ang = acos(clamp(dot(normalize(position), uSunDir), -1.0, 1.0));
           float glare = uDim * exp(-ang / 0.25);   // local: a sky-wide dimming reads as screen brightness
-          vA = clamp(1.15 - 0.16 * aMag, 0.18, 1.0) * uGain * (1.0 - glare);
+          vA = clamp(1.35 - 0.18 * aMag, 0.24, 1.0) * uGain * (1.0 - glare);
           vCol = aCol;
           gl_PointSize = s * uPx;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -113,7 +115,7 @@ export class Stars {
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 
-  // faint and behind the stars: the brightest star clouds come out at about 13% grey
+  // behind the stars; brighter than the eye sees it (the original's gain was 0.02), to show on a projector
   milkyWay() {
     const tex = new THREE.TextureLoader().load('textures/milky_way.jpg');
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -121,7 +123,7 @@ export class Stars {
     // always magnified at sensible fields of view, and mipmaps would draw a seam where RA wraps
     tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: tex }, uToEq: { value: sceneToEquatorial() }, uGain: { value: 0.02 }, ...this.glare },
+      uniforms: { uMap: { value: tex }, uToEq: { value: sceneToEquatorial() }, uGain: { value: 0.08 }, ...this.glare },
       side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, ...ADD_KEEP_ALPHA,
       vertexShader: /* glsl */`
         varying vec3 vDir;
