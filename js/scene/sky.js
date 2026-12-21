@@ -124,6 +124,29 @@ export class SkyView {
     }));
     this.planets.frustumCulled = false;
     this.scene.add(this.planets);
+    // the grids, every 15°, built once in their own frames and turned into place by update(): the
+    // celestial one in the equator and equinox of the date (so it stays right over the centuries),
+    // the horizon one in the place's north, west and up
+    const grid = (lines, color, opacity, frame) => {
+      const pos = [];
+      for (const pts of lines) for (let i = 1; i < pts.length; i++) pos.push(...pts[i - 1], ...pts[i]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, opacity, transparent: true, depthTest: false, depthWrite: false }));
+      l.frustumCulled = false; frame.add(l); return l;
+    };
+    const sph = (lon, lat) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)].map(x => x * 4);
+    const range = (a, b, s) => Array.from({ length: Math.round((b - a) / s) + 1 }, (_, i) => a + i * s);
+    const circle = lat => range(0, 360, 2).map(lon => sph(lon, lat));
+    const meridian = (lon, a, b) => range(a, b, 2).map(lat => sph(lon, lat));
+    this.eqFrame = new THREE.Group(); this.eqFrame.matrixAutoUpdate = false;
+    this.altFrame = new THREE.Group(); this.altFrame.matrixAutoUpdate = false;
+    grid([...range(-75, 75, 15).filter(d => d).map(circle), ...range(0, 345, 15).map(a => meridian(a, -90, 90))], 0x7ec6d8, 0.28, this.eqFrame);
+    grid([circle(0)], 0x7ec6d8, 0.75, this.eqFrame);   // the celestial equator
+    grid([...range(15, 75, 15).map(circle), ...range(0, 345, 15).map(a => meridian(a, 0, 90))], 0xe2c47a, 0.28, this.altFrame);
+    this.scene.add(this.eqFrame, this.altFrame);
+    this.show = { planets: true, eqGrid: true, altGrid: false };
+
     this.planetInfo = PLANETS.map(([name]) => ({ name, dir: new THREE.Vector3(), alt: 0, mag: 0 }));
 
     // the pin on the 3D Earth: a head on a short stem, and a line the way the observer faces
@@ -169,6 +192,9 @@ export class SkyView {
     this.moonU.uL.value.copy(sceneOf({ x: s.x - m.x, y: s.y - m.y, z: s.z - m.z }));
     if (moonQuat) this.moonOrient.quaternion.copy(moonQuat);
     this.observer = sceneOf(A.ObserverVector(t, o, false));
+    const Q = A.Rotation_EQD_EQJ(t), eq = (x, y, z) => sceneOf(A.RotateVector(Q, new A.Vector(x, y, z, t)));
+    this.eqFrame.matrix.makeBasis(eq(1, 0, 0), eq(0, 1, 0), eq(0, 0, 1)); this.eqFrame.matrixWorldNeedsUpdate = true;
+    this.altFrame.matrix.makeBasis(this.north, this.west, this.zen); this.altFrame.matrixWorldNeedsUpdate = true;
     for (const p of this.planetInfo) {
       p.dir.copy(at(A.Body[p.name]));
       [p.alt] = hor(p.dir);
@@ -205,6 +231,7 @@ export class SkyView {
     this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
     this.moonOrient.position.copy(this.moonDir).multiplyScalar(D);
+    this.eqFrame.visible = this.show.eqGrid; this.altFrame.visible = this.show.altGrid; this.planets.visible = this.show.planets;
     // the planets: seen in daylight only if bright (Venus, and Jupiter a little), all of them at night
     const g = this.planets.geometry, pos = g.attributes.position.array, size = g.attributes.aSize.array, al = g.attributes.aA.array;
     this.planetInfo.forEach((p, i) => {
@@ -225,6 +252,21 @@ export class SkyView {
     renderer.render(this.scene, cam);
     this.quadU.uPass.value = 1; renderer.render(this.quadScene, this.quadCam);
     renderer.setScissorTest(false);
+  }
+
+  /** the grids' labels: declinations along the hour line nearest the view's centre, the hours along
+   *  the celestial equator, the celestial poles, and altitudes along the direction faced */
+  gridLabels() {
+    const out = [], E = this.eqFrame.matrix, inv = new THREE.Matrix4().copy(E).transpose();
+    const eqDir = (ra, dec) => new THREE.Vector3(Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)).applyMatrix4(E).normalize();
+    const c = new THREE.Vector3(); this.camera.getWorldDirection(c); c.applyMatrix4(inv);
+    const ra0 = Math.round((Math.atan2(c.y, c.x) / RAD) / 15) * 15, on = this.show.eqGrid;
+    for (let d = -75; d <= 75; d += 15) out.push({ key: 'd' + d, cls: '', text: (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + '°', dir: eqDir(ra0 + 1.5, d + 1.2), on });
+    for (let h = 0; h < 24; h++) out.push({ key: 'h' + h, cls: '', text: h + 'h', dir: eqDir(h * 15, 1.6), on });
+    out.push({ key: 'np', cls: 'pole', text: 'North celestial pole', dir: eqDir(0, 90), on, dy: -10 });
+    out.push({ key: 'sp', cls: 'pole', text: 'South celestial pole', dir: eqDir(0, -90), on, dy: -10 });
+    for (let a = 15; a <= 75; a += 15) out.push({ key: 'a' + a, cls: 'alt', text: a + '°', dir: this.dir(a + 1, this.facing + 2), on: this.show.altGrid });
+    return out;
   }
 
   /** screen position in the panel (CSS px) of a direction, or null if behind the camera */

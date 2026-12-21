@@ -33,7 +33,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -647,6 +647,7 @@ function frame(now) {
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = az => COMPASS[Math.round(az / 45) % 8];
 let skyNoteAt = 0;
+const gridEls = new Map();   // the grids' labels, made as first needed
 // the pin on the 3D Earth is kept where the place is in both views; the sky is drawn in the second
 function renderSky() {
   sky.update(state.simMs, bodies.views.Moon.orient.quaternion);
@@ -662,6 +663,7 @@ function renderSky() {
   top = Math.max(top, document.querySelector('header.time .date-row').getBoundingClientRect().bottom - cr.top);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   sky.frame = { hor: clamp(2 * (bottom - 40) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
+  sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid };
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
   const put = (el, v, dy = 0) => {
@@ -673,9 +675,14 @@ function renderSky() {
   const below = deg => 0.6 * deg / sky.fov * r.h + 14;
   put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(10));
   put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(8));
+  for (const g of sky.gridLabels()) {
+    let el = gridEls.get(g.key);
+    if (!el) { el = document.createElement('span'); el.className = 'sky-lbl grid ' + g.cls; el.textContent = g.text; $('gridLbls').append(el); gridEls.set(g.key, el); }
+    put(el, g.on ? g.dir : null, g.dy || 0);
+  }
   for (const p of sky.planetInfo) {
     const el = document.querySelector(`[data-planet="${p.name}"]`);
-    put(el, p.alt > -1 && p.seen > 0.2 ? p.dir : null, 14);
+    put(el, state.show.planets && p.alt > -1 && p.seen > 0.2 ? p.dir : null, 14);
     el.style.opacity = Math.min(1, p.seen * 1.4);
   }
   const now = performance.now();

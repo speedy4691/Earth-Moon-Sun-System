@@ -236,6 +236,11 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sky-lbl.planet { font-size: 11px; letter-spacing: 0.1em; color: rgb(var(--ink-rgb) / 0.8); }
 .sky-note { padding: 7px 12px; text-align: center; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font: 400 16px/1.35 var(--serif); color: var(--text); white-space: nowrap; }
 .sky-when { font: 400 12px/1.4 var(--mono); color: var(--text-3); }
+/* each view's own settings */
+#app:not(.earth-view) [data-in="earth"], .earth-view [data-in="space"] { display: none; }
+.sky-lbl.grid { font: 400 10px/1 var(--mono); letter-spacing: 0.04em; color: rgb(126 198 216 / 0.85); }
+.sky-lbl.grid.pole { font: 500 11px/1 var(--serif); letter-spacing: 0.1em; color: rgb(126 198 216); }
+.sky-lbl.grid.alt { color: rgb(226 196 122 / 0.85); }
 /* in the view from Earth, nothing of the 3D view's own */
 .earth-view #labels, .earth-view #card, .earth-view #outBtn { display: none; }
 @media (max-width: 959px) {
