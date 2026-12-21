@@ -15,6 +15,7 @@ made or endorsed by the original author.
 - In the overview the Moon is drawn at its true size relative to Earth. The Sun is still drawn far too small.
 - Mouse: hold the scroll wheel to turn, left-drag to move sideways, right button does nothing
   (Shift + drag turns, for trackpads). Touch is unchanged.
+- Buttons step the clock by one hour, day or calendar month.
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.

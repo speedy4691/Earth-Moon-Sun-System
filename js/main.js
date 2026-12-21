@@ -13,7 +13,7 @@ import { SUN_INTENSITY } from './scene/shaders.js';
 import { InfoPanel } from './ui/info.js';
 import { InfoCard, TAIL } from './ui/card.js';
 import { HudVisibility, onTap } from './ui/hud.js';
-import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fmtRate } from './ui/format.js';
+import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil, fmtRate } from './ui/format.js';
 
 const $ = id => document.getElementById(id);
 const DAY_MS = 86400000;
@@ -464,6 +464,30 @@ function applyNightLight(x) {
 }
 
 // ---------------------------------------------------------------- time
+// One hour, day or calendar month back or forward. Hours and days are exact lengths of time. A month
+// keeps the day and the time of day shown (in local time or UT, as the clock is), or takes the last
+// day of a shorter month; stepping on from there returns to the day first shown (31 Jan, 28 Feb,
+// 31 Mar), unless the time has changed in between.
+let monthStep = null;   // { ms: where the last step of a month led, day: the day of the month wanted }
+function stepTime(unit, by) {
+  const from = state.simMs;
+  let to;
+  if (unit === 'month') {
+    const utc = timeMode !== 'Local', c = civil(new Date(from), utc);
+    const day = monthStep && monthStep.ms === from ? monthStep.day : c.d;
+    const n = c.y * 12 + c.m - 1 + by, y = Math.floor(n / 12), m = n - y * 12 + 1;
+    const rest = c.s * 1000 + ((from % 1000) + 1000) % 1000;
+    for (let d = day; d > 27; d--) {
+      to = fromCivil(y, m, d, c.h, c.min, utc) + rest;
+      if (civil(new Date(to), utc).m === m) break;
+    }
+    if (to === undefined) to = fromCivil(y, m, day, c.h, c.min, utc) + rest;
+    monthStep = { ms: to, day };
+  } else to = from + by * (unit === 'day' ? 86400000 : 3600000);
+  if (to < MIN_MS || to > MAX_MS) { toast('The model covers the years 1000–3000.'); return; }
+  setTime(to);
+}
+
 function setTime(ms, { pause = false } = {}) {
   state.simMs = Math.max(MIN_MS, Math.min(MAX_MS, ms));
   if (pause) state.playing = false;
@@ -1143,6 +1167,7 @@ function wire() {
   $('nightLit').addEventListener('click', () => setNightLight(1, true));
   $('playBtn').addEventListener('click', () => setPlaying(!state.playing));
   $('revBtn').addEventListener('click', () => setReverse(state.dir > 0));
+  for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', () => stepTime(b.dataset.step, +b.dataset.by));
   $('nowBtn').addEventListener('click', () => setTime(Date.now()));
   // the slider sets the speed only: a pause stays a pause
   $('speed').addEventListener('input', e => setSpeed(+e.target.value));

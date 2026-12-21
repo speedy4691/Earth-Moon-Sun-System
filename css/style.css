@@ -199,12 +199,23 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 
 /* ---- time controls (bottom, in the middle) ---- */
 /* one row: play, reverse, the speed slider under its caption, the calendar, Now
-   (on phones the slider takes a row of its own); as wide as the information panel. In the middle of
+   and under them the steps of an hour, a day and a month (on phones the slider takes a row of its own); as wide as the information panel. In the middle of
    the bottom edge, under the body in the centre, or only as far right of it as clears the information
    panel when that is shown beside them (--ctl-left: layoutPanels in main.js) */
-.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto; grid-template-areas: "play rev speed when now"; align-items: center; gap: 8px; }
+.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto; grid-template-areas: "play rev speed when now" "steps steps steps steps steps"; align-items: center; gap: 8px; }
 #playBtn { grid-area: play; } #revBtn { grid-area: rev; } .speed-box { grid-area: speed; }
 .when { grid-area: when; } #nowBtn { grid-area: now; }
+/* one hour, day or month back or forward: a row of its own under the rest */
+.steps { grid-area: steps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.step { display: flex; align-items: stretch; border: 1px solid var(--line); background: rgb(var(--ink-rgb) / 0.03); }
+.step span { flex: 1; min-width: 0; align-self: center; text-align: center; font: 500 12px/1 var(--serif); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
+.step button { flex: none; width: 34px; height: 30px; padding: 0; border: 0; background: none; font: 400 18px/1 var(--mono); color: var(--text); }
+.step button:first-child { border-right: 1px solid var(--line); } .step button:last-child { border-left: 1px solid var(--line); }
+.step button:active { background: var(--accent-soft); color: var(--accent-text); }
+@media (hover: hover) { .step button:hover { background: var(--accent-soft); color: var(--accent-text); } }
+@media (pointer: coarse) { .step button { height: 40px; } }
+@media (max-width: 420px) { .steps { display: flex; gap: 6px; } .step { flex: 1 1 auto; } .step button { width: 32px; } }
+@media (max-width: 350px) { .step button { width: 28px; } .step span { font-size: 10px; letter-spacing: 0; } }
 .btn.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .speed-box { min-width: 0; padding: 0 2px; }
 .speed-box input[type=range] { display: block; height: 16px; }
@@ -415,7 +426,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
   .exp { width: 34px; }
   .exp svg { width: 9px; height: 9px; }
   /* the caption fills the middle of the first row, the slider has the second to itself */
-  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap when now" "speed speed speed speed speed"; }
+  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap when now" "speed speed speed speed speed" "steps steps steps steps steps"; }
   .speed-box { display: contents; }
   .speed-cap { grid-area: cap; justify-content: flex-start; margin: 0 0 0 4px; }
   .timectl { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
@@ -467,7 +478,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
    upright and on phones on their side from 740 px (there, a row less keeps more of the short screen
    free; on smaller ones, like an iPhone SE, the slider keeps its own row) */
 @media (min-width: 700px) and (max-width: 959px) and (min-height: 481px), (max-height: 480px) and (min-width: 740px) {
-  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed when now"; }
+  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed when now" "steps steps steps steps steps"; }
   .speed-box { display: block; }
   .speed-cap { justify-content: space-between; margin: 0 0 3px; }
   .speed-box input[type=range] { height: 18px; }

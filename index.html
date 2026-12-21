@@ -127,6 +127,23 @@
       </form>
     </div>
     <button type="button" class="btn" id="nowBtn" title="Jump to the present (N)">Now</button>
+    <div class="steps">
+      <div class="step" role="group" aria-label="Step by one hour">
+        <button type="button" data-step="hour" data-by="-1" title="Back one hour" aria-label="Back one hour">−</button>
+        <span aria-hidden="true">hour</span>
+        <button type="button" data-step="hour" data-by="1" title="Forward one hour" aria-label="Forward one hour">+</button>
+      </div>
+      <div class="step" role="group" aria-label="Step by one day">
+        <button type="button" data-step="day" data-by="-1" title="Back one day" aria-label="Back one day">−</button>
+        <span aria-hidden="true">day</span>
+        <button type="button" data-step="day" data-by="1" title="Forward one day" aria-label="Forward one day">+</button>
+      </div>
+      <div class="step" role="group" aria-label="Step by one month">
+        <button type="button" data-step="month" data-by="-1" title="Back one month" aria-label="Back one month">−</button>
+        <span aria-hidden="true">month</span>
+        <button type="button" data-step="month" data-by="1" title="Forward one month" aria-label="Forward one month">+</button>
+      </div>
+    </div>
   </section>
 
   <div class="sheet" id="guide" hidden role="dialog" aria-labelledby="guideTitle">
@@ -141,6 +158,7 @@
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
       <li><b>Settings</b>, the tab beside Bodies, turn orbits, labels, moons, the spin axis, the stars, the Milky Way, the Sun’s glare and Earth’s city lights on and off, and set <b>Lock</b>. <b>Body info</b> chooses how a body is described: by a <b>Card</b> beside it when you are close, by the information <b>Panel</b> in the corner, or not at all (<b>None</b>). Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
+      <li><b>Step through time.</b> The − and + buttons under the speed slider move the clock back or forward by one hour, one day or one calendar month. Pause first to compare one moment with the next. A calendar month is a day or two longer than the Moon’s 29.5-day cycle of phases, so the phase shifts a little with each month.</li>
       <li><b>Hide the interface</b> with the eye beside the clock’s time zone to see only the sky; click or tap empty space to bring it back. Turning, zooming and choosing bodies keep working meanwhile.</li>
     </ul>
     <dl class="keys">
