@@ -23,6 +23,12 @@ export class View {
     // around it), two fingers pinch to zoom or drag to move the view sideways: _touchPan handles
     // those, OrbitControls ignores them (no mode for TWO)
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: null };
+    // mouse: left drag moves the view sideways, holding the wheel down turns it, the right button does
+    // nothing. (OrbitControls swaps turning and moving while Shift, Ctrl or Cmd is held, which gives
+    // trackpads, without a wheel to hold, a way to turn: Shift + drag.)
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: null };
+    // no browser auto-scroll on a wheel press
+    dom.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     this.dom = dom;
     this.focus = 'Sun';
     // Locked, the camera travels with the focus body, also when the view has been moved sideways
@@ -36,7 +42,7 @@ export class View {
     // that chooses it again must still find the fly under way (the same 5 px as onTap in hud.js).
     this._yield = () => { if (this.tween && this.tween.cancelable) this.tween = null; };
     const pressed = new Map();   // pointerId → where it went down
-    dom.addEventListener('pointerdown', e => pressed.set(e.pointerId, [e.clientX, e.clientY]));
+    dom.addEventListener('pointerdown', e => { if (e.button !== 2) pressed.set(e.pointerId, [e.clientX, e.clientY]); });
     window.addEventListener('pointermove', e => {
       const p = pressed.get(e.pointerId);
       if (p && Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 5) { pressed.delete(e.pointerId); this._yield(); }

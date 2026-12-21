@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sun, Earth and Moon</title>
-<meta name="claude:search" content="An interactive 3D model of only the Sun, Earth and Moon for teaching moon phases and eclipses. Drag to orbit the view, change the date and speed, and slide between true scale and a compressed overview. Dark space view; an orrery or tellurion.">
+<meta name="claude:search" content="An interactive 3D model of only the Sun, Earth and Moon for teaching moon phases and eclipses. Turn, move and zoom the view, change the date and speed, and slide between true scale and a compressed overview. Dark space view; an orrery or tellurion.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304050a'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='9' fill='none' stroke='%233a4258' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23e0a34a'/%3E%3Ccircle cx='55' cy='35' r='4' fill='%235f8fd0'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
-  <div id="stage" aria-label="3D view of the Sun, Earth and Moon. Drag to turn the view, scroll or pinch to zoom." role="img"></div>
+  <div id="stage" aria-label="3D view of the Sun, Earth and Moon. Hold the scroll wheel to turn the view, drag to move it, scroll to zoom." role="img"></div>
   <div id="labels"><div class="hover-ring" id="hoverRing"></div></div>
   <!-- the info card: the selected body's description in a speech bubble, beside it in a close look
        (card.js draws the outline with its tail; main.js places it and fades it in and out) -->
@@ -136,7 +136,7 @@
 
     <h3>Getting around</h3>
     <ul class="basics">
-      <li><b>Look around.</b> Drag to turn the view; scroll or pinch to zoom; right-drag or drag with two fingers to move it sideways.</li>
+      <li><b>Look around.</b> With a mouse, hold down the scroll wheel and move to turn the view, drag with the left button to move it sideways, and scroll to zoom. On a trackpad, hold <kbd>Shift</kbd> and drag to turn. On a touchscreen, drag with one finger to turn, with two to move sideways, and pinch to zoom.</li>
       <li><b>Visit a body.</b> Click it, its label or its name in the <b>Bodies</b> list, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close, where a card beside it tells you about it. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from 1000 to 2999, and <b>Now</b> comes back to the present.</li>
@@ -159,7 +159,7 @@
       <summary>More about the controls</summary>
       <ul>
         <li>The camera glides to a body without changing your zoom or viewing angle (it only backs off if it would end up inside the body). Flying in close keeps your viewing angle too; if you are looking at the night side, the Night sides setting can light it.</li>
-        <li><b>Lock</b> (in the settings) keeps the camera travelling with the selected body. Unlock it to let the body drift away, and lock again to catch up with it. Right-drag, shift-drag, the arrow keys or a two-finger drag move the view sideways; locked, the camera keeps following the body from there.</li>
+        <li><b>Lock</b> (in the settings) keeps the camera travelling with the selected body. Unlock it to let the body drift away, and lock again to catch up with it. A left-button drag, the arrow keys or a two-finger drag move the view sideways; locked, the camera keeps following the body from there.</li>
         <li>The speed slider runs from real time (1×) at its left end to about five years per second at its right. Up to 60× the speed is shown as a multiple of real time, faster as simulated time per second (“5 min/s”, “2 d/s”, “1 yr/s”). <b>Play</b> and <b>Pause</b> keep the chosen speed: paused, it is shown dimmed. Running backward keeps the speed too, and marks it with a −.</li>
         <li>The calendar takes dates in the time the clock shows (local or UT). On a phone it opens the phone’s own date picker; on a computer type or pick a date and press <b>Set</b> (or <kbd>Enter</kbd>).</li>
         <li>The button above the clock switches between <b>Local</b> time and <b>Scientific</b>, which shows Universal Time (UT, Earth’s rotation, UT1) and adds TT (the uniform time the planets move by), ΔT = TT − UT and the Julian Date. The model takes UTC to be UT1; the two never differ by more than 0.9 s.</li>

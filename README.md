@@ -13,6 +13,8 @@ made or endorsed by the original author.
 - Only the Sun, Earth and Moon are shown. The other planets, their moons and the list of eclipses and transits are removed.
 - It opens on Earth and the Moon in the overview scale, with the Sun in view.
 - In the overview the Moon is drawn at its true size relative to Earth. The Sun is still drawn far too small.
+- Mouse: hold the scroll wheel to turn, left-drag to move sideways, right button does nothing
+  (Shift + drag turns, for trackpads). Touch is unchanged.
 - The wide view frames Earth's orbit instead of Neptune's.
 - The star catalogue is stored as `data/stars.json` (base64) instead of `data/stars.bin`.
 - The original's domain file, visitor counter, preview image and test suite are not included.
