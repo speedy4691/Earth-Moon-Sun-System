@@ -6,7 +6,7 @@ import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
-import { SkyView, PLACES, phaseName, MOON_DEG } from './scene/sky.js';
+import { SkyView, PLACES, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
 import { View } from './scene/view.js';
@@ -38,7 +38,8 @@ const state = {
   show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
-  moonDark: 0,       // From Earth's Moon's night side: 0 hidden (only the lit part), 1 shown as a dim disc
+  moonDark: 0,
+  bodySize: 1,       // From Earth's Sun & Moon size: 1 enlarged (as drawn so far), 0 their true size       // From Earth's Moon's night side: 0 hidden (only the lit part), 1 shown as a dim disc
   starLevel: 0,      // From Earth's star names: 0 the major stars, 1 all named stars, 2 the ten brightest of each constellation
 
   scaleTarget: 1,
@@ -727,8 +728,8 @@ function renderSky() {
   };
   for (const el of document.querySelectorAll('[data-az]')) put(el, sky.dir(0, +el.dataset.az), 14);
   const below = deg => 0.6 * deg / sky.fov * r.h + 14;
-  put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(10));
-  put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(8));
+  put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(sky.moonDeg));
+  put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(sky.sunDeg));
   for (const g of sky.gridLabels()) {
     let el = gridEls.get(g.key);
     if (!el) { el = document.createElement('span'); el.className = 'sky-lbl grid ' + g.cls; el.textContent = g.text; $('gridLbls').append(el); gridEls.set(g.key, el); }
@@ -871,6 +872,11 @@ const starDirs = STAR_NAMES.map(([, , ra, dec]) => {
   return sky.sceneOfJ2000(Math.cos(dec * R) * Math.cos(ra * R), Math.cos(dec * R) * Math.sin(ra * R), Math.sin(dec * R));
 });
 const starEls = [];
+function paintBodySize() {
+  const x = state.bodySize;
+  sky.size = x; $('bodySize').value = x;
+  $('bodySizeReal').classList.toggle('on', x === 0); $('bodySizeBig').classList.toggle('on', x === 1);
+}
 function paintMoonDark() {
   const x = state.moonDark;
   sky.moonU.uDark.value = x; $('moonDark').value = x;
@@ -971,7 +977,7 @@ function wireSky() {
   v.addEventListener('pointerup', e => {
     if (press && pts.size === 1 && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 5) {
       const r = v.getBoundingClientRect(), p = sky.project(sky.moonDir, { w: r.width, h: r.height });
-      const R = Math.tan(MOON_DEG * Math.PI / 360) / Math.tan(sky.fov * Math.PI / 360) * r.height / 2;
+      const R = Math.max(10, Math.tan(sky.moonDeg * Math.PI / 360) / Math.tan(sky.fov * Math.PI / 360) * r.height / 2);
       const hit = p && sky.moonAlt > -1 && Math.hypot(e.clientX - r.left - p[0], e.clientY - r.top - p[1]) < R + 12;
       moonOpen = hit ? !moonOpen : false; wake();
     }
@@ -1482,7 +1488,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel, moonDark: state.moonDark })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1495,6 +1501,7 @@ function restoreSettings() {
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
+      if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
   } catch {}
@@ -1561,6 +1568,10 @@ function wire() {
   $('scaleMax').addEventListener('click', () => setScale(1));
   $('night').addEventListener('input', e => setNightLight(+e.target.value));
   const setMoonDark = x => { state.moonDark = x; paintMoonDark(); saveSettings(); wake(); };
+  const setBodySize = x => { state.bodySize = x; paintBodySize(); saveSettings(); wake(); };
+  $('bodySize').addEventListener('input', e => setBodySize(+e.target.value));
+  $('bodySizeReal').addEventListener('click', () => setBodySize(0));
+  $('bodySizeBig').addEventListener('click', () => setBodySize(1));
   $('moonDark').addEventListener('input', e => setMoonDark(+e.target.value));
   $('moonDarkOff').addEventListener('click', () => setMoonDark(0));
   $('moonDarkOn').addEventListener('click', () => setMoonDark(1));
@@ -1764,7 +1775,7 @@ setTimeMode(timeMode);
 setNightLight(state.nightLight);
 setScale(0, false);   // start compressed, so all three bodies can be seen together
 restoreSettings();
-paintMoonDark(); $('starLevel').value = state.starLevel; paintStarLevel();   // the From Earth sliders, as restored
+paintMoonDark(); paintBodySize(); $('starLevel').value = state.starLevel; paintStarLevel();   // the From Earth sliders, as restored
 const fromUrl = readUrl();
 refreshSnap();
 computeDisplay();

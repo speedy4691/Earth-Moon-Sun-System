@@ -61,6 +61,9 @@ export class SkyView {
     this.zen = new THREE.Vector3(0, 1, 0); this.north = new THREE.Vector3(1, 0, 0); this.west = new THREE.Vector3(0, 0, 1);
     this.sunDir = new THREE.Vector3(1, 0, 0); this.moonDir = new THREE.Vector3(1, 0, 0);
     this.sunAlt = 0; this.moonAlt = 0; this.moonAz = 0; this.sunAz = 0;
+    // drawn sizes: size 1 the enlarged MOON_DEG and SUN_DEG, 0 their true sizes (about half a degree), in
+    // between on a log scale (the From Earth settings' Sun & Moon size)
+    this.size = 1; this.moonTrue = 0.52; this.sunTrue = 0.53;
     this.follow = 'Moon';   // the body the view turns with while az is null (Follow Moon / Follow Sun)
 
     // sky (pass 0, behind the stars) and ground (pass 1, over everything below the horizon)
@@ -197,6 +200,9 @@ export class SkyView {
     this.pin.add(this.pinHead, this.pinStem, this.pinFace);
   }
 
+  get moonDeg() { return this.moonTrue * Math.pow(MOON_DEG / this.moonTrue, this.size); }
+  get sunDeg() { return this.sunTrue * Math.pow(SUN_DEG / this.sunTrue, this.size); }
+
   get facing() { return this.az ?? (this.follow === 'Sun' ? this.sunAz : this.moonAz); }
 
   // How high the view's centre is while following the Moon: low enough that the horizon is in the
@@ -218,8 +224,10 @@ export class SkyView {
     this.north.copy(axis(1, 0, 0)); this.west.copy(axis(0, 1, 0)); this.zen.copy(axis(0, 0, 1));
     // as seen from the place, of date, refracted: altitude and azimuth, then the scene's direction
     const refr = this.refraction === false ? undefined : 'normal';   // (the settings' Refraction)
-    const at = b => { const e = A.Equator(b, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, refr); return this.dir(h.altitude, h.azimuth); };
+    const dist = {}, at = b => { const e = A.Equator(b, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, refr); dist[b] = e.dist * A.KM_PER_AU; return this.dir(h.altitude, h.azimuth); };
     this.sunDir.copy(at(A.Body.Sun)); this.moonDir.copy(at(A.Body.Moon));
+    // their true sizes as seen from the place (degrees across)
+    this.moonTrue = 2 * Math.asin(1737.4 / dist[A.Body.Moon]) / RAD; this.sunTrue = 2 * Math.asin(695700 / dist[A.Body.Sun]) / RAD;
     const hor = v => {
       const alt = Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD;
       const az = (Math.atan2(-v.dot(this.west), v.dot(this.north)) / RAD + 360) % 360;
@@ -289,11 +297,12 @@ export class SkyView {
     };
     const sq = keepRound(this.sunDir);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
-    this.sun.scale.set(this.sunScale * sq.c, this.sunScale * sq.c, 1);
+    const fs = Math.tan(this.sunDeg * RAD / 2) / Math.tan(SUN_DEG * RAD / 2);
+    this.sun.scale.set(this.sunScale * sq.c * fs, this.sunScale * sq.c * fs, 1);
     this.moonU.uV.value.copy(this.moonDir).negate();
-    const mq = keepRound(this.moonDir), m = this.moonFix.matrix, k = mq.c;
+    const mq = keepRound(this.moonDir), m = this.moonFix.matrix, k = mq.c * Math.tan(this.moonDeg * RAD / 2) / Math.tan(MOON_DEG * RAD / 2);
     // c (I − (1 − c) r rᵀ), then the place: column-major
-    const rv = mq.rad || _r.set(0, 0, 0), q = 1 - k;
+    const rv = mq.rad || _r.set(0, 0, 0), q = 1 - mq.c;   // k: the overall scale (cos θ and the size); q: the squeeze (cos θ alone)
     m.set(
       k * (1 - q * rv.x * rv.x), -k * q * rv.x * rv.y, -k * q * rv.x * rv.z, this.moonDir.x * D,
       -k * q * rv.y * rv.x, k * (1 - q * rv.y * rv.y), -k * q * rv.y * rv.z, this.moonDir.y * D,
