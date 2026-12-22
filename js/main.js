@@ -34,7 +34,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -112,7 +112,7 @@ function paintMarks(W, H) {
   const extra = [$('axes').getBoundingClientRect()].filter(r => r.width);
   orbits.marks.forEach((m, i) => {
     const el = markEls[i];
-    let on = m.on && state.view === 'space';
+    let on = m.on && state.view === 'space' && state.show.labels;   // names follow Labels; the ticks, Orbits
     if (on) {
       _mv.copy(m.at).add(orbits.ticks.position).project(camera);
       on = _mv.z > -1 && _mv.z < 1 && Math.abs(_mv.x) < 1.05 && Math.abs(_mv.y) < 1.05;
@@ -701,7 +701,7 @@ const gridEls = new Map();   // the grids' labels, made as first needed
 function renderSky() {
   sky.update(state.simMs, bodies.views.Moon.orient.quaternion);
   sky.placePin(bodies.views.Earth.group.position, bodies.views.Earth.R);
-  sky.pin.visible = state.view === 'space' && bodies.views.Earth.group.visible;
+  sky.pin.visible = state.view === 'space' && state.show.pin && bodies.views.Earth.group.visible;
   if (state.view !== 'earth') return;
   const cr = renderer.domElement.getBoundingClientRect(), r = { x: 0, y: 0, w: cr.width, h: cr.height };
   if (r.w < 2 || r.h < 2) return;
