@@ -38,6 +38,7 @@ const state = {
   show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
+  moonDark: 0,       // From Earth's Moon's night side: 0 hidden (only the lit part), 1 shown as a dim disc
   starLevel: 0,      // From Earth's star names: 0 the major stars, 1 all named stars, 2 the ten brightest of each constellation
 
   scaleTarget: 1,
@@ -870,6 +871,11 @@ const starDirs = STAR_NAMES.map(([, , ra, dec]) => {
   return sky.sceneOfJ2000(Math.cos(dec * R) * Math.cos(ra * R), Math.cos(dec * R) * Math.sin(ra * R), Math.sin(dec * R));
 });
 const starEls = [];
+function paintMoonDark() {
+  const x = state.moonDark;
+  sky.moonU.uDark.value = x; $('moonDark').value = x;
+  $('moonDarkOff').classList.toggle('on', x === 0); $('moonDarkOn').classList.toggle('on', x === 1);
+}
 function paintStarLevel() {
   for (const b of document.querySelectorAll('[data-star-level]')) b.classList.toggle('on', +b.dataset.starLevel === state.starLevel);
 }
@@ -1476,7 +1482,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel, moonDark: state.moonDark })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1489,6 +1495,7 @@ function restoreSettings() {
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
+      if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
   } catch {}
 }
@@ -1553,6 +1560,10 @@ function wire() {
   $('scaleMin').addEventListener('click', () => setScale(0));
   $('scaleMax').addEventListener('click', () => setScale(1));
   $('night').addEventListener('input', e => setNightLight(+e.target.value));
+  const setMoonDark = x => { state.moonDark = x; paintMoonDark(); saveSettings(); wake(); };
+  $('moonDark').addEventListener('input', e => setMoonDark(+e.target.value));
+  $('moonDarkOff').addEventListener('click', () => setMoonDark(0));
+  $('moonDarkOn').addEventListener('click', () => setMoonDark(1));
   $('starLevel').value = state.starLevel;
   $('starLevel').addEventListener('input', e => { state.starLevel = +e.target.value; paintStarLevel(); saveSettings(); wake(); });
   for (const b of document.querySelectorAll('[data-star-level]')) b.addEventListener('click', () => { state.starLevel = +b.dataset.starLevel; $('starLevel').value = state.starLevel; paintStarLevel(); saveSettings(); wake(); });
@@ -1753,6 +1764,7 @@ setTimeMode(timeMode);
 setNightLight(state.nightLight);
 setScale(0, false);   // start compressed, so all three bodies can be seen together
 restoreSettings();
+paintMoonDark(); $('starLevel').value = state.starLevel; paintStarLevel();   // the From Earth sliders, as restored
 const fromUrl = readUrl();
 refreshSnap();
 computeDisplay();

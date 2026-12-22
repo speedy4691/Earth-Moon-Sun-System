@@ -96,16 +96,25 @@ export class SkyView {
     // the Moon: its map, lit by the Sun only (no fill), with a trace of earthshine on the dark side
     const tex = new THREE.TextureLoader().load(moonTexUrl);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) } };
+    // uDark: the night side, 0 not drawn (the sky shows through: only the lit part, a crescent as it
+    // looks), 1 drawn as a dim disc (the From Earth settings' Moon's night side slider)
+    this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) }, uV: { value: new THREE.Vector3(-1, 0, 0) }, uDark: { value: 0 } };
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(D * Math.tan(MOON_DEG * RAD / 2), 48, 32), new THREE.ShaderMaterial({
-      uniforms: this.moonU, depthTest: false, depthWrite: false,
+      uniforms: this.moonU, depthTest: false, depthWrite: false, transparent: true,
       vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN;
         void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; varying vec2 vUv; varying vec3 vN;
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uV; uniform float uDark; varying vec2 vUv; varying vec3 vN;
         void main() {
           vec3 t = texture2D(uMap, vUv).rgb;
-          float l = max(dot(normalize(vN), uL), 0.0);
-          gl_FragColor = vec4(t * (1.35 * l + 0.03), 1.0);
+          vec3 n = normalize(vN);
+          // the Moon's dusty ground is about as bright near its edge as in the middle (Lommel–Seeliger:
+          // 2 μ0 / (μ0 + μ), μ0 to the Sun, μ to the eye), not dimmer as Lambert's would make it, so a thin
+          // crescent shows bright, as it does in the sky
+          float c = dot(n, uL), mu0 = max(c, 0.0), mu = max(dot(n, uV), 0.05);
+          float l = min(2.0 * mu0 / (mu0 + mu), 1.4);
+          // the lit part opaque, fading out over a narrow band past the terminator unless the night side is shown
+          float a = max(smoothstep(-0.01, 0.05, c), uDark);
+          gl_FragColor = vec4(t * (1.6 * l + 0.03 + 0.22 * uDark * (1.0 - l)), a);
           #include <colorspace_fragment>
         }`,
     }));
@@ -264,6 +273,7 @@ export class SkyView {
     const sq = keepRound(this.sunDir);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
     this.sun.scale.set(this.sunScale * sq.c, this.sunScale * sq.c, 1);
+    this.moonU.uV.value.copy(this.moonDir).negate();
     const mq = keepRound(this.moonDir), m = this.moonFix.matrix, k = mq.c;
     // c (I − (1 − c) r rᵀ), then the place: column-major
     const rv = mq.rad || _r.set(0, 0, 0), q = 1 - k;
