@@ -570,6 +570,7 @@ function frame(now) {
     if (k >= 1) nightAnim = null;
   }
   computeDisplay();
+  followFrame();
   view.update(disp, drawnExtent(view.focus), maxDistance());
   paintOut();
   const cardK = cardFade();
@@ -577,6 +578,7 @@ function frame(now) {
   // OrbitControls turns the camera with lookAt, which leaves the view matrix one orientation
   // behind until the render; the labels, picking and glare below project with it
   camera.updateMatrixWorld();
+  paintAxes();
   const origin = view.origin;
   // simulated time per rendered frame, for rotation blur and to hide bodies that would strobe
   const perFrame = rate() * frameDt;
@@ -756,11 +758,87 @@ function jumpToEvent(ms, body) {
   }
 }
 
+// ---- standard views and the frame they are taken in. The XY plane is the plane of Earth's orbit (the
+// ecliptic of J2000, the scene's horizontal), Z its north (the scene's up). In the Stars frame X points
+// to the March equinox; in the Sun frame X points from Earth to the Sun, and the camera turns with it
+// as time runs, so the Sun stays on the same side of the screen while the Moon goes round.
+const UP = new THREE.Vector3(0, 1, 0);
+let frameName = 'stars', lastSunAz = null;
+try { if (localStorage.getItem('solarSystem.frame') === 'sun') frameName = 'sun'; } catch {}
+function frameAxes() {
+  const X = new THREE.Vector3(1, 0, 0);
+  if (frameName === 'sun' && snap) { const e = toScene(snap.bodies.Earth.pos); X.set(-e[0], 0, -e[2]).normalize(); }
+  return { X, Y: new THREE.Vector3().crossVectors(UP, X), Z: UP.clone() };
+}
+const sunAz = () => { const { X } = frameAxes(); return Math.atan2(-X.z, X.x); };
+// in the Sun frame, turn the camera (and a flight under way) about the focus as the frame turns
+function followFrame() {
+  if (frameName !== 'sun' || !snap) { lastSunAz = null; return; }
+  const a = sunAz();
+  if (lastSunAz !== null) {
+    let d = a - lastSunAz; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+    if (d) {
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, d);
+      camera.position.applyQuaternion(q); view.controls.target.applyQuaternion(q);
+      const tw = view.tween;
+      if (tw && tw.kind === 'fly') {
+        tw.fromDir.applyQuaternion(q); tw.fromTarget.applyQuaternion(q);
+        if (tw.toDir) tw.toDir.applyQuaternion(q);
+        if (tw.turn) tw.turn.premultiply(q).multiply(q.clone().invert());
+      }
+    }
+  }
+  lastSunAz = a;
+}
+function setFrame(f) {
+  frameName = f; lastSunAz = null;
+  try { localStorage.setItem('solarSystem.frame', f); } catch {}
+  for (const b of document.querySelectorAll('[data-frame]')) b.setAttribute('aria-checked', b.dataset.frame === f);
+  paintAxes(); wake();
+}
+// the direction the camera looks from, for each view; top and bottom lean a hair toward −Y so that
+// X is to the right with the camera's up kept to Z
+const STD = {
+  front: A => A.Y.clone().negate(), back: A => A.Y.clone(), right: A => A.X.clone(), left: A => A.X.clone().negate(),
+  top: A => A.Z.clone().addScaledVector(A.Y, -1e-4), bottom: A => A.Z.clone().negate().addScaledVector(A.Y, -1e-4),
+  iso: A => A.X.clone().sub(A.Y).add(A.Z),
+};
+function stdView(k) {
+  if (state.view !== 'space') return;
+  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100 });
+  wake();
+}
+// the axis indicator: each axis as the camera sees it, the nearer ones drawn over the farther
+const AX_COL = { X: '#e7836a', Y: '#86c98a', Z: '#7eb6e8' };
+function paintAxes() {
+  const svg = $('axes');
+  if (state.view !== 'space') { svg.style.display = 'none'; return; }
+  svg.style.display = '';
+  const A = frameAxes(), inv = camera.quaternion.clone().invert();
+  const lbl = { X: frameName === 'sun' ? 'X · Sun' : 'X · equinox', Y: 'Y', Z: 'Z · north' };
+  const ax = ['X', 'Y', 'Z'].map(k => { const v = A[k].clone().applyQuaternion(inv); return { k, x: v.x * 30, y: -v.y * 30, z: v.z }; }).sort((a, b) => a.z - b.z);
+  // an axis pointing at the viewer (or away) is a dot (or a ring), its name beside it, out of the way
+  let side = 0;
+  svg.innerHTML = ax.map(a => {
+    const L = Math.hypot(a.x, a.y), o = a.z < -0.2 ? 0.5 : 1, c = AX_COL[a.k];
+    if (L < 9) {
+      // filled: toward the viewer; a ring: away. The name goes below left, clear of the other two
+      const ty = 11 + 10 * side++;
+      return `<g opacity="${o}"><circle r="3.2" fill="${a.z > 0 ? c : 'none'}" stroke="${c}" stroke-width="1.4"/><text x="-4" y="${ty}" fill="${c}" text-anchor="end">${lbl[a.k]}</text></g>`;
+    }
+    const ux = a.x / L, uy = a.y / L, tx = a.x + ux * 6, ty = a.y + uy * 6;
+    const anchor = ux > 0.35 ? 'start' : ux < -0.35 ? 'end' : 'middle';
+    return `<g opacity="${o}"><line x1="0" y1="0" x2="${a.x.toFixed(1)}" y2="${a.y.toFixed(1)}" stroke="${c}"/>` +
+      `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${c}" text-anchor="${anchor}">${lbl[a.k]}</text></g>`;
+  }).join('') + `<text class="cap" x="0" y="46">${frameName === 'sun' ? 'Sun frame' : 'Stars frame'}</text>`;
+}
+
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth; $('viewsRow').hidden = earth;
+  paintAxes();
   openEvents(false);
   hudDirty = true;
   paintSky();
@@ -780,6 +858,9 @@ function wireSky() {
   });
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
   for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).addEventListener('click', () => openEvents($('evPanel').hidden));
+  for (const b of document.querySelectorAll('[data-frame]')) b.addEventListener('click', () => setFrame(b.dataset.frame));
+  for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
+  setFrame(frameName);
   $('evPanel').addEventListener('click', e => {
     const b = e.target.closest('button[data-ms]');
     if (b && b.dataset.ms) jumpToEvent(+b.dataset.ms, b.dataset.body);
@@ -1462,6 +1543,14 @@ function wire() {
       case 'h': case 'H': hud.toggle(true); break;
       case 'v': case 'V': setView(state.view === 'space' ? 'earth' : 'space'); break;
       case 'n': case 'N': setTime(Date.now()); break;
+      // the standard views, numbered as SolidWorks numbers them (Ctrl+1–7 there; plain digits here)
+      case '1': stdView('front'); break;
+      case '2': stdView('back'); break;
+      case '3': stdView('left'); break;
+      case '4': stdView('right'); break;
+      case '5': stdView('top'); break;
+      case '6': stdView('bottom'); break;
+      case '7': stdView('iso'); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Backspace': goOut(); break;
       case 'Escape':
