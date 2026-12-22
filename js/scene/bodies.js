@@ -97,6 +97,7 @@ export class BodyViews {
     this.axis = spinAxis();
     scene.add(this.axis);
     this.axisOf = null;
+    this.showEquator = true; this.showTropics = true;   // Earth's equator and tropics (main.js settings)
     // the decoded images are freed once on the GPU (tex), so after a lost context the maps are
     // fetched again
     renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -173,6 +174,22 @@ export class BodyViews {
       v.clouds = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), cm);
       v.clouds.visible = false;
       orient.add(v.clouds);
+    }
+    if (def.name === 'Earth') {
+      // the equator (gold) and the tropics (dashed, paler), just above the clouds; circles in the body's
+      // frame (y its pole), so they turn with Earth's axis. A tropic lies at the latitude equal to
+      // the obliquity, the Sun's farthest from the equator, set each frame for the date (update).
+      const ring = () => {
+        const pts = [];
+        for (let i = 0; i <= 256; i++) { const a = i / 256 * 2 * Math.PI; pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); }
+        return new THREE.BufferGeometry().setFromPoints(pts);
+      };
+      const eq = new THREE.Line(ring(), new THREE.LineBasicMaterial({ color: 0xf2c75c, transparent: true, opacity: 0.95 }));
+      const dash = new THREE.LineDashedMaterial({ color: 0xe9d39a, transparent: true, opacity: 0.8, dashSize: 0.045, gapSize: 0.03 });
+      const tropics = [1, -1].map(s => { const l = new THREE.Line(ring(), dash); l.computeLineDistances(); l.userData.sign = s; return l; });
+      v.lat = { group: new THREE.Group(), eq, tropics };
+      v.lat.group.add(eq, ...tropics);
+      orient.add(v.lat.group);
     }
     if (def.atmosphere) {
       v.atmo = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), atmosphereMaterial({ ...def.atmosphere, radiusKm: def.shape[0] }, 1 / (1 + def.atmosphere.heightKm / def.shape[0]), u));
@@ -315,6 +332,13 @@ export class BodyViews {
       }
       if (!v.u) continue;   // the Sun
       if (v.clouds) v.clouds.scale.copy(v.mesh.scale).multiplyScalar(1.002);
+      if (v.lat) {
+        v.lat.group.scale.copy(v.mesh.scale).multiplyScalar(1.004);
+        // mean obliquity of the date (IAU 2006, enough here: it changes by under 0.01° a century)
+        const eps = (23.439279 - 0.0130102 * (snap.tt / 36525)) * Math.PI / 180;
+        for (const l of v.lat.tropics) { l.position.y = l.userData.sign * Math.sin(eps); l.scale.set(Math.cos(eps), 1, Math.cos(eps)); }
+        v.lat.eq.visible = this.showEquator; for (const l of v.lat.tropics) l.visible = this.showTropics;
+      }
       if (v.atmo) v.atmo.scale.copy(v.mesh.scale).multiplyScalar(1 + def.atmosphere.heightKm / def.shape[0]);
       if (v.rings) v.rings.scale.setScalar(def.shape[0] * k);
 
