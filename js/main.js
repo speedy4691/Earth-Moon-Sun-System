@@ -768,7 +768,15 @@ const STD = {
   front: A => A.Y.clone().negate(), back: A => A.Y.clone(), right: A => A.X.clone(), left: A => A.X.clone().negate(),
   top: A => A.Z.clone().addScaledVector(A.Y, -1e-4), bottom: A => A.Z.clone().negate().addScaledVector(A.Y, -1e-4),
   iso: A => A.X.clone().sub(A.Y).add(A.Z),
+  pole: () => earthPoleFrame().P,
 };
+// Down Earth's spin axis from the north (the axis of the date, from the rotation model), the equinox
+// of the date to the right and the celestial frame's Y up, so that the view turns as the sky does
+function earthPoleFrame() {
+  const P = new THREE.Vector3(...toScene(snap.axes.Earth.pole)).normalize();
+  const X = new THREE.Vector3().crossVectors(P, UP).normalize();
+  return { P, up: new THREE.Vector3().crossVectors(P, X) };
+}
 // Orthographic: the camera stays as it is (its distance sets the zoom, so the wheel, panning and the
 // views all work as before), but its projection is replaced by a parallel one that shows the target's
 // depth at the same size as the perspective did. Labels, picking and the glare project through the
@@ -793,7 +801,7 @@ function setOrtho(on) {
 }
 function stdView(k) {
   if (state.view !== 'space') return;
-  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, upright: true });
+  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, upTo: k === 'pole' ? earthPoleFrame().up : UP });
   wake();
 }
 // the axis indicator: each axis as the camera sees it, the nearer ones drawn over the farther
@@ -1557,6 +1565,7 @@ function wire() {
       case '5': stdView('top'); break;
       case '6': stdView('bottom'); break;
       case '7': stdView('iso'); break;
+      case '8': stdView('pole'); break;
       case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Backspace': goOut(); break;

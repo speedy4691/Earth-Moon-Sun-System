@@ -319,7 +319,7 @@ export class View {
    * `dir`, which it turns to by a rotation along the shorter arc (blending the two directions
    * instead passed through the body when they were nearly opposite)
    */
-  flyTo(dist, { dir = null, ms = 1400, cancelable = true, upright = false } = {}) {
+  flyTo(dist, { dir = null, ms = 1400, cancelable = true, upTo = null } = {}) {
     const c = this.camera, t = this.controls.target;
     this.zoomLeft = 0;   // the rest of a wheel zoom would carry the camera past where it flies to
     const fromDir = c.position.clone().sub(t).normalize(), toDir = dir ? dir.clone().normalize() : null;
@@ -336,8 +336,8 @@ export class View {
     this.tween = {
       kind: 'fly', t0: performance.now(), ms, cancelable,
       fromTarget: t.clone(), fromDist: this.distance(), toDist: dist, fromDir, toDir, turn,
-      // upright: the camera's up turned back to the world's (Z, the north of Earth's orbit) on the way
-      upTurn: upright ? new THREE.Quaternion().setFromUnitVectors(this._screenUp().clone(), new THREE.Vector3(0, 1, 0)) : null, fromUp: this.camera.up.clone(),
+      // upTo: the camera's up turned to that direction on the way (a standard view's own up)
+      upTurn: upTo ? new THREE.Quaternion().setFromUnitVectors(this._screenUp().clone(), upTo.clone().normalize()) : null, fromUp: this.camera.up.clone(),
     };
   }
 
