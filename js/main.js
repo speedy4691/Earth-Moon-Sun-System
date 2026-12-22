@@ -921,6 +921,9 @@ function setView(v) {
   hudDirty = true;
   paintSky();
 }
+// the view from Earth zooms in until 2° fill the screen's height: close enough to see the Moon's
+// phase at its true size (half a degree), as through binoculars
+const SKY_FOV_MIN = 2;
 function paintSky() {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-checked', b.dataset.view === state.view);
   for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-checked', b.dataset.place === sky.place);
@@ -963,7 +966,7 @@ function wireSky() {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
       p[0] = e.clientX; p[1] = e.clientY;
       const [c, d] = [...pts.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
-      if (d0 > 0 && d1 > 0) sky.fov = Math.min(110, Math.max(15, sky.fov * d0 / d1));
+      if (d0 > 0 && d1 > 0) sky.fov = Math.min(110, Math.max(SKY_FOV_MIN, sky.fov * d0 / d1));
       wake(); return;
     }
     const k = sky.fov / v.clientHeight, dx = e.clientX - p[0], dy = e.clientY - p[1];
@@ -984,7 +987,7 @@ function wireSky() {
     press = null;
   });
   for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, e => pts.delete(e.pointerId));
-  v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(15, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
+  v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(SKY_FOV_MIN, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
   try { const p = localStorage.getItem('solarSystem.place'); if (PLACES[p]) sky.place = p; } catch {}
   setView('space');
 }

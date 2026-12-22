@@ -185,7 +185,10 @@ export class Stars {
   renderSky(renderer, cam, height, night) {
     const sg = this.uniforms?.uGain.value, mg = this.sky.material.uniforms.uGain.value, dim = this.glare.uDim.value;
     if (this.uniforms) this.uniforms.uGain.value = night;
-    this.sky.material.uniforms.uGain.value = mg * night * night;
+    // zoomed in close (the view from Earth goes down to 2°), the Milky Way's picture would show as soft
+    // blotches, magnified far past its detail: it fades out below a 12° field
+    const close = Math.min(1, Math.max(0, (cam.fov - 3) / 9));
+    this.sky.material.uniforms.uGain.value = mg * night * night * close;
     this.glare.uDim.value = 0;
     this.render(renderer, cam, renderer.getPixelRatio(), height);
     if (this.uniforms) this.uniforms.uGain.value = sg;
