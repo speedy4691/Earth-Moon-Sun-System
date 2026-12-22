@@ -7,6 +7,8 @@
 // Rising and setting are as almanacs give them: the top edge of the disc on the horizon, with the
 // atmosphere's refraction; with `refraction` off (the settings' Refraction), the geometric ones: the
 // centre of the disc on the horizon, no air.
+// (searched up to 90 days ahead for the Sun, 30 for the Moon: north of the Arctic Circle the Sun
+// neither rises nor sets for weeks around the solstices, and the Moon for days each month)
 const riseSet = (body, o, dir, t, limit, refr) => refr ? A.SearchRiseSet(body, o, dir, t, limit) : A.SearchAltitude(body, o, dir, t, limit, 0);
 
 import { A } from './ephemeris.js';
@@ -16,13 +18,13 @@ const T = ms => A.MakeTime(new Date(ms));
 const ms = t => t.date.getTime();
 
 export const PLACE_EVENTS = [
-  { key: 'sunrise', body: 'Sun', label: 'Sunrise', find: (o, t, d, r) => riseSet(A.Body.Sun, o, +1, t, d * 2, r) },
+  { key: 'sunrise', body: 'Sun', label: 'Sunrise', find: (o, t, d, r) => riseSet(A.Body.Sun, o, +1, t, d * 90, r) },
   { key: 'sunnoon', body: 'Sun', label: 'Solar noon', find: (o, t, d) => A.SearchHourAngle(A.Body.Sun, o, 0, t, d).time },
-  { key: 'sunset', body: 'Sun', label: 'Sunset', find: (o, t, d, r) => riseSet(A.Body.Sun, o, -1, t, d * 2, r) },
+  { key: 'sunset', body: 'Sun', label: 'Sunset', find: (o, t, d, r) => riseSet(A.Body.Sun, o, -1, t, d * 90, r) },
   { key: 'sunmid', body: 'Sun', label: 'Solar midnight', find: (o, t, d) => A.SearchHourAngle(A.Body.Sun, o, 12, t, d).time },
-  { key: 'moonrise', body: 'Moon', label: 'Moonrise', find: (o, t, d, r) => riseSet(A.Body.Moon, o, +1, t, d * 3, r) },
+  { key: 'moonrise', body: 'Moon', label: 'Moonrise', find: (o, t, d, r) => riseSet(A.Body.Moon, o, +1, t, d * 30, r) },
   { key: 'moonnoon', body: 'Moon', label: 'Lunar noon', find: (o, t, d) => A.SearchHourAngle(A.Body.Moon, o, 0, t, d).time },
-  { key: 'moonset', body: 'Moon', label: 'Moonset', find: (o, t, d, r) => riseSet(A.Body.Moon, o, -1, t, d * 3, r) },
+  { key: 'moonset', body: 'Moon', label: 'Moonset', find: (o, t, d, r) => riseSet(A.Body.Moon, o, -1, t, d * 30, r) },
   { key: 'moonmid', body: 'Moon', label: 'Lunar midnight', find: (o, t, d) => A.SearchHourAngle(A.Body.Moon, o, 12, t, d).time },
 ];
 

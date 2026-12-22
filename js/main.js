@@ -835,7 +835,7 @@ function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('viewsBox').hidden = earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('viewsBox').hidden = earth;
   $('evBtn').title = earth ? 'Jump to rising, noon, setting or midnight of the Sun or Moon (E)' : 'Jump to an event: Moon phases, seasons, eclipses (E)';
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
@@ -846,6 +846,7 @@ function setView(v) {
 function paintSky() {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-checked', b.dataset.view === state.view);
   for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-checked', b.dataset.place === sky.place);
+  $('placeName').textContent = sky.place;
   $('skyFollow').setAttribute('aria-pressed', sky.az === null);
   skyNoteAt = 0; hudBoxes = null; wake();
 }
@@ -854,8 +855,13 @@ function wireSky() {
   for (const b of document.querySelectorAll('[data-place]')) b.addEventListener('click', () => {
     sky.place = b.dataset.place; hudDirty = true;
     try { localStorage.setItem('solarSystem.place', sky.place); } catch {}
+    placeMenu(false);
     paintSky();
   });
+  const placeMenu = on => { $('placeMenu').hidden = !on; $('placeBtn').setAttribute('aria-expanded', on); };
+  $('placeBtn').addEventListener('click', () => placeMenu($('placeMenu').hidden));
+  // a click elsewhere closes the list
+  document.addEventListener('pointerdown', e => { if (!$('placeMenu').hidden && !e.target.closest('.place-pick')) placeMenu(false); }, true);
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
   $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
