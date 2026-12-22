@@ -224,16 +224,17 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .when { grid-area: when; } #nowBtn { grid-area: now; } #evBtn { grid-area: ev; }
 #evBtn[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
 /* one hour, day or month back or forward: a row of its own under the rest */
-.steps { grid-area: steps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.steps { grid-area: steps; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .step { display: flex; align-items: stretch; border: 1px solid var(--line); background: rgb(var(--ink-rgb) / 0.03); }
-.step span { flex: 1; min-width: 0; align-self: center; text-align: center; font: 500 12px/1 var(--serif); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
-.step button { flex: none; width: 34px; height: 30px; padding: 0; border: 0; background: none; font: 400 18px/1 var(--mono); color: var(--text); }
+.step span { flex: 1; min-width: 0; align-self: center; text-align: center; font: 500 11px/1 var(--serif); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
+.step span i { font-style: normal; } .step span .short { display: none; }
+.step button { flex: none; width: 28px; height: 30px; padding: 0; border: 0; background: none; font: 400 18px/1 var(--mono); color: var(--text); }
 .step button:first-child { border-right: 1px solid var(--line); } .step button:last-child { border-left: 1px solid var(--line); }
 .step button:active { background: var(--accent-soft); color: var(--accent-text); }
 @media (hover: hover) { .step button:hover { background: var(--accent-soft); color: var(--accent-text); } }
 @media (pointer: coarse) { .step button { height: 40px; } }
-@media (max-width: 420px) { .steps { display: flex; gap: 6px; } .step { flex: 1 1 auto; } .step button { width: 32px; } }
-@media (max-width: 350px) { .step button { width: 28px; } .step span { font-size: 10px; letter-spacing: 0; } }
+@media (max-width: 420px) { .steps { display: flex; gap: 4px; } .step { flex: 1 1 0; min-width: 0; } .step button { width: 26px; } .step span { font-size: 11px; letter-spacing: 0.04em; } .step span .long { display: none; } .step span .short { display: inline; } }
+@media (max-width: 350px) { .step button { width: 22px; } .step span { font-size: 10px; } }
 /* the view switch, just over the time controls, and in the view from Earth the places over it */
 .viewbar { position: absolute; display: flex; flex-direction: column-reverse; align-items: stretch; gap: 6px; }   /* left, width, bottom: placeViewbar in main.js */
 .viewbar .seg { margin: 0; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }

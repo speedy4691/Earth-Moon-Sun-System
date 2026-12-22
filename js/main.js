@@ -526,6 +526,7 @@ const offsetName = m => 'UTC' + (m >= 0 ? '+' : '−') + Math.floor(Math.abs(m) 
 
 let monthStep = null;   // { ms: where the last step of a month led, day: the day of the month wanted }
 function stepTime(unit, by) {
+  if (unit === 'year') { unit = 'month'; by *= 12; }   // twelve months: the same day and time, 29 Feb to 28 Feb
   const from = state.simMs;
   let to;
   if (unit === 'month') {
