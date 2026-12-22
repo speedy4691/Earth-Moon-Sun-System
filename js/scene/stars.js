@@ -131,10 +131,29 @@ export class Stars {
     this.scene.add(this.points);
   }
 
+  /** proper motions [μα, μδ] (degrees a year) for points given as [ra°, dec°] (J2000): those of the
+   *  catalogue star within 0.3° (the nearest), else 0. For the stick figures' ends and the star names */
+  pmFor(points) {
+    const n = this.cat.length / 4, R = Math.PI / 180, lim = Math.cos(0.3 * R), out = new Float64Array(points.length * 2);
+    const sx = new Float64Array(n), sy = new Float64Array(n), sz = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const a = this.cat[i * 4], d = this.cat[i * 4 + 1]; sx[i] = Math.cos(d) * Math.cos(a); sy[i] = Math.cos(d) * Math.sin(a); sz[i] = Math.sin(d); }
+    points.forEach(([ra, dec], j) => {
+      const x = Math.cos(dec * R) * Math.cos(ra * R), y = Math.cos(dec * R) * Math.sin(ra * R), z = Math.sin(dec * R);
+      let best = lim, bi = -1;
+      for (let i = 0; i < n; i++) { const c = x * sx[i] + y * sy[i] + z * sz[i]; if (c > best) { best = c; bi = i; } }
+      if (bi >= 0) { out[j * 2] = this.cat[bi * 4 + 2] / R; out[j * 2 + 1] = this.cat[bi * 4 + 3] / R; }
+    });
+    return out;
+  }
+
   // re-apply proper motion when the date has moved by more than half a year
   setEpoch(yearsSinceJ2000) {
     if (!this.points || (this.epochYear !== null && Math.abs(yearsSinceJ2000 - this.epochYear) < 0.5)) return;
     this.epochYear = yearsSinceJ2000;
+    const c = this.constellations;
+    if (c && !c.figPm) c.setMotion(this.pmFor(c.figureEnds()));
+    if (c) c.setEpoch(yearsSinceJ2000);
+    this.epochChanged = (this.epochChanged || 0) + 1;
     // at the fastest rates this runs every frame, so no per-star allocations
     const pos = this.points.geometry.attributes.position.array, n = pos.length / 3, [X, Y, Z] = EQ_AXES;
     for (let i = 0; i < n; i++) {

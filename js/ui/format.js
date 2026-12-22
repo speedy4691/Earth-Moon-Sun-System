@@ -51,7 +51,7 @@ export function fromCivil(y, m, day, h, min, utc = false) {
   return localMs + new Date(localMs).getTimezoneOffset() * 60000;
 }
 
-/** an astronomical year number as people write it: year 0 is 1 BC, −6029 is 6030 BC */
+/** an astronomical year number as people write it: year 0 is 1 BC, −12074 is 12075 BC */
 export const yearText = y => y > 0 ? String(y) : (1 - y) + ' BC';
 
 export function fmtDate(d, utc = false) {

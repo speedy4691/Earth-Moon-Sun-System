@@ -20,12 +20,12 @@ import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil
 
 const $ = id => document.getElementById(id);
 const DAY_MS = 86400000;
-// 1 Jan 6030 BC (astronomical year −6029) to 31 Dec AD 6030, Gregorian: long enough to follow
-// the precession of the equinoxes for nearly half its 26,000-year round. Far from today the positions
+// 1 Jan 12075 BC (astronomical year −12074) to 31 Dec AD 6030, Gregorian: back past half of the
+// precession of the equinoxes' 26,000-year round (Vega near the pole, about 12,000 BC). Far from today the positions
 // stay good to a degree or so, but Earth's rotation (ΔT, extrapolated) is uncertain by hours, so times of
 // day, and where on Earth an eclipse falls, are not to be trusted there.
-const MIN_MS = (() => { const d = new Date(0); d.setUTCFullYear(-6029, 0, 1); return d.getTime(); })(), MAX_MS = (() => { const d = new Date(0); d.setUTCFullYear(6030, 11, 31); d.setUTCHours(23, 59); return d.getTime(); })();
-const RANGE_MSG = 'The model covers 6030 BC to AD 6030.';
+const MIN_MS = (() => { const d = new Date(0); d.setUTCFullYear(-12074, 0, 1); return d.getTime(); })(), MAX_MS = (() => { const d = new Date(0); d.setUTCFullYear(6030, 11, 31); d.setUTCHours(23, 59); return d.getTime(); })();
+const RANGE_MSG = 'The model covers 12075 BC to AD 6030.';
 const VALID_FROM = Date.UTC(1800, 0, 1), VALID_TO = Date.UTC(2051, 0, 1);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The speed slider runs forward only and is logarithmic: its value is log10 |rate|, from real time
@@ -919,10 +919,17 @@ function paintAxes() {
 // ---- star names in the view from Earth (js/data/star-names.js): the major stars, all the named ones, or
 // also the ten brightest of each constellation (by their Bayer letter); above the horizon only, the
 // brighter first, each kept clear of those already placed
-const starDirs = STAR_NAMES.map(([, , ra, dec]) => {
-  const R = Math.PI / 180;
-  return sky.sceneOfJ2000(Math.cos(dec * R) * Math.cos(ra * R), Math.cos(dec * R) * Math.sin(ra * R), Math.sin(dec * R));
-});
+// (moved by proper motion: starDirsAt, when the star catalogue's epoch changes)
+let starPm = null, starDirsEpoch = -1;
+const starDir = (ra, dec) => { const R = Math.PI / 180; return sky.sceneOfJ2000(Math.cos(dec * R) * Math.cos(ra * R), Math.cos(dec * R) * Math.sin(ra * R), Math.sin(dec * R)); };
+let starDirs = STAR_NAMES.map(([, , ra, dec]) => starDir(ra, dec));
+function starDirsAt() {
+  if (!stars.points || starDirsEpoch === stars.epochChanged) return;
+  starDirsEpoch = stars.epochChanged;
+  starPm ??= stars.pmFor(STAR_NAMES.map(s => [s[2], s[3]]));
+  const y = stars.epochYear || 0;
+  starDirs = STAR_NAMES.map(([, , ra, dec], i) => starDir(ra + starPm[i * 2] * y, dec + starPm[i * 2 + 1] * y));
+}
 const starEls = [];
 function paintBodySize() {
   const x = state.bodySize;
@@ -953,6 +960,7 @@ function paintStarLevel() {
   for (const b of document.querySelectorAll('[data-star-level]')) b.classList.toggle('on', +b.dataset.starLevel === state.starLevel);
 }
 function paintStarNames(r) {
+  starDirsAt();
   const on = state.show.starNames, placed = [];
   STAR_NAMES.forEach(([level, mag, , , text], i) => {
     let el = starEls[i], show = false, x = 0, y = 0;

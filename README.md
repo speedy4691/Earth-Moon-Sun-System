@@ -1,7 +1,7 @@
 # Sun, Earth and Moon
 
 An interactive 3D model of only the Sun, Earth and Moon, for teaching moon phases and eclipses.
-Set any date between 6030 BC and AD 6030, change the speed, and slide between
+Set any date between 12075 BC and AD 6030, change the speed, and slide between
 true scale and a compressed overview.
 
 Adapted from **[Your Solar System](https://yoursolarsystem.space/)** by Luca Janken

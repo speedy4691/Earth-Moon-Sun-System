@@ -47,11 +47,13 @@ export class Constellations {
       lines.frustumCulled = false;
       this.boundaries.add(lines);
     }
-    // the stick figures: straight from star to star (great circles; each line spans a few degrees)
+    // the stick figures: straight from star to star (great circles; each line spans a few degrees). Their
+    // ends move with their stars' proper motion (setMotion, from the star catalogue; setEpoch)
     const pos = [];
     for (let k = 0; k < LINES.length; k += 4) pos.push(...place(LINES[k], LINES[k + 1], true), ...place(LINES[k + 2], LINES[k + 3], true));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    this.figGeo = geo; this.figPm = null;
     const fig = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: FIGURE.line, opacity: FIGURE.lineOpacity, transparent: true, depthTest: false, depthWrite: false }));
     fig.frustumCulled = false; fig.renderOrder = 1;
     this.figures.add(fig);
@@ -59,6 +61,20 @@ export class Constellations {
     // drawn once the page's lettering has loaded (or without it, if it cannot)
     const font = `500 ${TEXT_PX * TEXT_SCALE}px "EB Garamond"`;
     this.ready = (document.fonts ? document.fonts.load(font).catch(() => {}) : Promise.resolve()).then(() => this._names(font));
+  }
+
+  /** the ends of the stick figures, as [ra°, dec°] pairs (J2000) */
+  figureEnds() { const e = []; for (let k = 0; k < LINES.length; k += 2) e.push([LINES[k], LINES[k + 1]]); return e; }
+  /** proper motions of those ends, [μα, μδ] in degrees a year (0 where no star matched) */
+  setMotion(pm) { this.figPm = pm; }
+  setEpoch(years) {
+    if (!this.figPm) return;
+    const a = this.figGeo.attributes.position.array;
+    for (let i = 0, k = 0; k < LINES.length; k += 2, i++) {
+      const p = place(LINES[k] + this.figPm[i * 2] * years, LINES[k + 1] + this.figPm[i * 2 + 1] * years, true);
+      a[i * 3] = p[0]; a[i * 3 + 1] = p[1]; a[i * 3 + 2] = p[2];
+    }
+    this.figGeo.attributes.position.needsUpdate = true;
   }
 
   _names(font) {
