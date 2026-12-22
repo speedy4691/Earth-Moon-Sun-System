@@ -26,6 +26,20 @@ export const PLANETS = [['Mercury', '#d6cfc4'], ['Venus', '#fff3d6'], ['Mars', '
 export const MOON_DEG = 10;
 const SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
 const RAD = Math.PI / 180;
+// the sky's own colour in a direction (no stars): the sky quad draws it, and the Moon's hidden night
+// side is painted with it, so that it covers the stars and the Milky Way behind it as the real Moon
+// does, yet shows only sky
+const SKY_COLOUR = /* glsl */`
+  uniform vec3 uZen; uniform vec3 uSun; uniform float uDay; uniform float uTwi;
+  vec3 skyColour(vec3 d) {
+    float h = dot(d, uZen);                    // sine of the altitude
+    vec3 night = mix(vec3(0.043, 0.10, 0.23), vec3(0.012, 0.024, 0.06), smoothstep(0.0, 0.7, h));
+    vec3 day = mix(vec3(0.62, 0.76, 0.90), vec3(0.18, 0.42, 0.75), smoothstep(0.0, 0.6, h));
+    vec3 c = mix(night, day, uDay);
+    // twilight: a warm band low in the sky, strongest toward the Sun
+    float toward = 0.5 + 0.5 * dot(normalize(d - h * uZen), normalize(uSun - dot(uSun, uZen) * uZen));
+    return c + uTwi * vec3(0.55, 0.25, 0.08) * (1.0 - smoothstep(0.0, 0.35, h)) * (0.35 + 0.65 * toward);
+  }`;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3();
 const sceneOf = v => new THREE.Vector3(...toScene(eqjToEcl([v.x, v.y, v.z]))).normalize();
 
@@ -55,20 +69,15 @@ export class SkyView {
       uniforms: this.quadU, depthTest: false, depthWrite: false, transparent: true,
       vertexShader: /* glsl */`varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: /* glsl */`
-        uniform mat4 uM; uniform vec3 uZen; uniform vec3 uSun; uniform float uDay; uniform float uTwi; uniform float uPass;
+        uniform mat4 uM; uniform float uPass;
+        ${SKY_COLOUR}
         varying vec2 vN;
         void main() {
           vec4 p = uM * vec4(vN, 1.0, 1.0);
           vec3 d = normalize(p.xyz / p.w);
           float h = dot(d, uZen);                    // sine of the altitude
           if (uPass < 0.5) {
-            vec3 night = mix(vec3(0.043, 0.10, 0.23), vec3(0.012, 0.024, 0.06), smoothstep(0.0, 0.7, h));
-            vec3 day = mix(vec3(0.62, 0.76, 0.90), vec3(0.18, 0.42, 0.75), smoothstep(0.0, 0.6, h));
-            vec3 c = mix(night, day, uDay);
-            // twilight: a warm band low in the sky, strongest toward the Sun
-            float toward = 0.5 + 0.5 * dot(normalize(d - h * uZen), normalize(uSun - dot(uSun, uZen) * uZen));
-            c += uTwi * vec3(0.55, 0.25, 0.08) * (1.0 - smoothstep(0.0, 0.35, h)) * (0.35 + 0.65 * toward);
-            gl_FragColor = vec4(c, 1.0);
+            gl_FragColor = vec4(skyColour(d), 1.0);
           } else {
             if (h >= 0.0) discard;
             vec3 g = mix(vec3(0.035, 0.04, 0.035), vec3(0.20, 0.22, 0.16), uDay);
@@ -98,12 +107,15 @@ export class SkyView {
     tex.colorSpace = THREE.SRGBColorSpace;
     // uDark: the night side, 0 not drawn (the sky shows through: only the lit part, a crescent as it
     // looks), 1 drawn as a dim disc (the From Earth settings' Moon's night side slider)
-    this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) }, uV: { value: new THREE.Vector3(-1, 0, 0) }, uDark: { value: 0 } };
+    this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) }, uV: { value: new THREE.Vector3(-1, 0, 0) }, uDark: { value: 0 },
+      uZen: this.quadU.uZen, uSun: this.quadU.uSun, uDay: this.quadU.uDay, uTwi: this.quadU.uTwi };
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(D * Math.tan(MOON_DEG * RAD / 2), 48, 32), new THREE.ShaderMaterial({
-      uniforms: this.moonU, depthTest: false, depthWrite: false, transparent: true,
-      vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN;
-        void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uV; uniform float uDark; varying vec2 vUv; varying vec3 vN;
+      uniforms: this.moonU, depthTest: false, depthWrite: false,
+      vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+        void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+          gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uV; uniform float uDark; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+        ${SKY_COLOUR}
         void main() {
           vec3 t = texture2D(uMap, vUv).rgb;
           vec3 n = normalize(vN);
@@ -114,7 +126,12 @@ export class SkyView {
           float l = min(2.0 * mu0 / (mu0 + mu), 1.4);
           // the lit part opaque, fading out over a narrow band past the terminator unless the night side is shown
           float a = max(smoothstep(-0.01, 0.05, c), uDark);
-          gl_FragColor = vec4(t * (1.6 * l + 0.03 + 0.22 * uDark * (1.0 - l)), a);
+          // where it is not drawn, the sky's colour there (the eye is at the origin), opaque: no stars through it
+          vec3 moon = t * (1.6 * l + 0.03 + 0.22 * uDark * (1.0 - l));
+          // (the sky quad writes its colour as it is, while this output is converted to sRGB below: so the
+          // sky's colour is taken back to linear first, and comes out the same as the quad's around it)
+          vec3 s = skyColour(normalize(vW)), sl = mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s));
+          gl_FragColor = vec4(mix(sl, moon, a), 1.0);
           #include <colorspace_fragment>
         }`,
     }));
