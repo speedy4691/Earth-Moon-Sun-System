@@ -1561,7 +1561,13 @@ function wire() {
   $('nightLit').addEventListener('click', () => setNightLight(1, true));
   $('playBtn').addEventListener('click', () => setPlaying(!state.playing));
   $('revBtn').addEventListener('click', () => setReverse(state.dir > 0));
-  for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', () => stepTime(b.dataset.step, +b.dataset.by));
+  // Shift with the year buttons: 19 years, the Metonic cycle (235 lunar months, within about 2 hours):
+  // the same date with the Moon in the same phase
+  for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', e => {
+    const metonic = e.shiftKey && b.dataset.step === 'year';
+    stepTime(b.dataset.step, +b.dataset.by * (metonic ? 19 : 1));
+    if (metonic) toast('19 years: 235 lunar months, the Metonic cycle');
+  });
   $('nowBtn').addEventListener('click', () => setTime(Date.now()));
   // the slider sets the speed only: a pause stays a pause
   $('speed').addEventListener('input', e => setSpeed(+e.target.value));
