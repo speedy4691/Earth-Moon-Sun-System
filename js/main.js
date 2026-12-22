@@ -34,7 +34,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -681,7 +681,7 @@ function renderSky() {
   top = Math.max(top, document.querySelector('header.time .date-row').getBoundingClientRect().bottom - cr.top);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   sky.frame = { hor: clamp(2 * (bottom - 64) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
-  sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid };
+  sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid, ecliptic: state.show.ecliptic };
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
   const put = (el, v, dy = 0) => {

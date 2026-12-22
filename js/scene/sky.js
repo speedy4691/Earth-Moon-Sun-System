@@ -145,8 +145,12 @@ export class SkyView {
     grid([...range(-75, 75, 15).filter(d => d).map(circle), ...range(0, 345, 15).map(a => meridian(a, -90, 90))], 0x7ec6d8, 0.28, this.eqFrame);
     grid([circle(0)], 0x7ec6d8, 0.75, this.eqFrame);   // the celestial equator
     grid([...range(15, 75, 15).map(circle), ...range(0, 345, 15).map(a => meridian(a, 0, 90))], 0xe2c47a, 0.28, this.altFrame);
-    this.scene.add(this.eqFrame, this.altFrame);
-    this.show = { planets: true, eqGrid: true, altGrid: false };
+    // the ecliptic, the Sun's yearly path among the stars (the plane of Earth's orbit), in the true
+    // ecliptic of the date, with a tick every 15° of ecliptic longitude
+    this.eclFrame = new THREE.Group(); this.eclFrame.matrixAutoUpdate = false;
+    grid([circle(0), ...range(0, 345, 15).map(a => { const h = a % 90 ? 0.8 : 1.6; return [sph(a, -h), sph(a, h)]; })], 0xf2a65a, 0.85, this.eclFrame);
+    this.scene.add(this.eqFrame, this.altFrame, this.eclFrame);
+    this.show = { planets: true, eqGrid: true, altGrid: false, ecliptic: true };
 
     this.planetInfo = PLANETS.map(([name]) => ({ name, dir: new THREE.Vector3(), alt: 0, mag: 0 }));
 
@@ -199,6 +203,8 @@ export class SkyView {
     const Q = A.Rotation_EQD_EQJ(t), eq = (x, y, z) => sceneOf(A.RotateVector(Q, new A.Vector(x, y, z, t)));
     this.eqFrame.matrix.makeBasis(eq(1, 0, 0), eq(0, 1, 0), eq(0, 0, 1)); this.eqFrame.matrixWorldNeedsUpdate = true;
     this.altFrame.matrix.makeBasis(this.north, this.west, this.zen); this.altFrame.matrixWorldNeedsUpdate = true;
+    const P = A.Rotation_ECT_EQJ(t), ec = (x, y, z) => sceneOf(A.RotateVector(P, new A.Vector(x, y, z, t)));
+    this.eclFrame.matrix.makeBasis(ec(1, 0, 0), ec(0, 1, 0), ec(0, 0, 1)); this.eclFrame.matrixWorldNeedsUpdate = true;
     for (const p of this.planetInfo) {
       p.dir.copy(at(A.Body[p.name]));
       [p.alt] = hor(p.dir);
@@ -235,7 +241,7 @@ export class SkyView {
     this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
     this.moonOrient.position.copy(this.moonDir).multiplyScalar(D);
-    this.eqFrame.visible = this.show.eqGrid; this.altFrame.visible = this.show.altGrid; this.planets.visible = this.show.planets;
+    this.eqFrame.visible = this.show.eqGrid; this.altFrame.visible = this.show.altGrid; this.eclFrame.visible = this.show.ecliptic; this.planets.visible = this.show.planets;
     // the planets: seen in daylight only if bright (Venus, and Jupiter a little), all of them at night
     const g = this.planets.geometry, pos = g.attributes.position.array, size = g.attributes.aSize.array, al = g.attributes.aA.array;
     this.planetInfo.forEach((p, i) => {
@@ -269,6 +275,8 @@ export class SkyView {
     for (let h = 0; h < 24; h++) out.push({ key: 'h' + h, cls: '', text: h + 'h', dir: eqDir(h * 15, 1.6), on });
     out.push({ key: 'np', cls: 'pole', text: 'North celestial pole', dir: eqDir(0, 90), on, dy: -10 });
     out.push({ key: 'sp', cls: 'pole', text: 'South celestial pole', dir: eqDir(0, -90), on, dy: -10 });
+    const L = this.eclFrame.matrix, ecDir = lon => new THREE.Vector3(Math.cos(lon * RAD), Math.sin(lon * RAD), 0.012).applyMatrix4(L).normalize();
+    for (let lon = 45; lon < 360; lon += 90) out.push({ key: 'e' + lon, cls: 'ecl', text: 'Ecliptic', dir: ecDir(lon), on: this.show.ecliptic, dy: -8 });
     for (let a = 15; a <= 75; a += 15) out.push({ key: 'a' + a, cls: 'alt', text: a + '°', dir: this.dir(a + 1, this.facing + 2), on: this.show.altGrid });
     return out;
   }
