@@ -220,6 +220,9 @@ export class SkyView {
     }
   }
 
+  /** a direction in the scene for a unit vector in J2000 equatorial axes (the stars') */
+  sceneOfJ2000(x, y, z) { return sceneOf({ x, y, z }); }
+
   /** a direction in the scene for altitude and azimuth (degrees) */
   dir(alt, az) {
     const a = alt * RAD, z = az * RAD;

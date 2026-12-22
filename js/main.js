@@ -8,6 +8,7 @@ import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName, MOON_DEG } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
+import { STAR_NAMES } from './data/star-names.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -34,9 +35,10 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
+  starLevel: 0,      // From Earth's star names: 0 the major stars, 1 all named stars, 2 the ten brightest of each constellation
 
   scaleTarget: 1,
   selected: 'Sun',
@@ -735,6 +737,7 @@ function renderSky() {
     put(el, state.show.planets && p.alt > -1 && p.seen > 0.2 ? p.dir : null, 14);
     el.style.opacity = Math.min(1, p.seen * 1.4);
   }
+  paintStarNames(r);
   // clicked, the Moon's label also gives its phase and how much of it is lit
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
@@ -856,6 +859,41 @@ function paintAxes() {
     return `<g opacity="${o}"><line x1="0" y1="0" x2="${a.x.toFixed(1)}" y2="${a.y.toFixed(1)}" stroke="${c}"/>` +
       `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${c}" text-anchor="${anchor}">${lbl[a.k]}</text></g>`;
   }).join('');
+}
+
+// ---- star names in the view from Earth (js/data/star-names.js): the major stars, all the named ones, or
+// also the ten brightest of each constellation (by their Bayer letter); above the horizon only, the
+// brighter first, each kept clear of those already placed
+const starDirs = STAR_NAMES.map(([, , ra, dec]) => {
+  const R = Math.PI / 180;
+  return sky.sceneOfJ2000(Math.cos(dec * R) * Math.cos(ra * R), Math.cos(dec * R) * Math.sin(ra * R), Math.sin(dec * R));
+});
+const starEls = [];
+function paintStarLevel() {
+  for (const b of document.querySelectorAll('[data-star-level]')) b.classList.toggle('on', +b.dataset.starLevel === state.starLevel);
+}
+function paintStarNames(r) {
+  const on = state.show.starNames, placed = [];
+  STAR_NAMES.forEach(([level, mag, , , text], i) => {
+    let el = starEls[i], show = false, x = 0, y = 0;
+    if (on && level <= state.starLevel && starDirs[i].dot(sky.zen) > 0.01) {
+      const p = sky.project(starDirs[i], r);
+      if (p && p[0] > 0 && p[0] < r.w && p[1] > 0 && p[1] < r.h) {
+        x = p[0] + 5; y = p[1] - 6;
+        const w = text.length * (level < 2 ? 6.2 : 7) + 4, b = { l: x, r: x + w, t: y - 1, b: y + 12 };
+        if (!placed.some(q => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t)) { placed.push(b); show = true; }
+      }
+    }
+    if (!show) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+    if (!el) {
+      el = starEls[i] = document.createElement('span');
+      el.className = 'star-lbl' + (level === 2 ? ' minor' : '') + (mag < 1.5 ? ' bright' : '');
+      el.textContent = text;
+      $('starLbls').append(el);
+    }
+    el.style.display = '';
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  });
 }
 
 function setView(v) {
@@ -1437,7 +1475,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1449,6 +1487,7 @@ function restoreSettings() {
       if (typeof v.lock === 'boolean') view.lock = v.lock;
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
+      if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
     }
   } catch {}
 }
@@ -1513,6 +1552,10 @@ function wire() {
   $('scaleMin').addEventListener('click', () => setScale(0));
   $('scaleMax').addEventListener('click', () => setScale(1));
   $('night').addEventListener('input', e => setNightLight(+e.target.value));
+  $('starLevel').value = state.starLevel;
+  $('starLevel').addEventListener('input', e => { state.starLevel = +e.target.value; paintStarLevel(); saveSettings(); wake(); });
+  for (const b of document.querySelectorAll('[data-star-level]')) b.addEventListener('click', () => { state.starLevel = +b.dataset.starLevel; $('starLevel').value = state.starLevel; paintStarLevel(); saveSettings(); wake(); });
+  paintStarLevel();
   $('nightReal').addEventListener('click', () => setNightLight(0, true));
   $('nightLit').addEventListener('click', () => setNightLight(1, true));
   $('playBtn').addEventListener('click', () => setPlaying(!state.playing));

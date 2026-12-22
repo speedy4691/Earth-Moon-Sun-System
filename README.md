@@ -30,6 +30,7 @@ made or endorsed by the original author.
 - Earth's day side lit nearly evenly up to a sharp edge where the Sun rises or sets (as almanacs count it), instead of a photograph's gradual fall-off (`clearDay` in `js/scene/shaders.js`); a day/night line on the same edge (orange, off by default), equator (gold), tropics (dashed) and polar circles (dashed blue), toggled in the settings (`js/scene/bodies.js`).
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices (`js/scene/orbits.js`).
+- Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.
