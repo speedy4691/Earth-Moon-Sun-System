@@ -295,7 +295,7 @@ export class SkyView {
 
   /** the grids' labels: declinations along the hour line nearest the view's centre, the hours along
    *  the celestial equator, the celestial poles, and altitudes along the direction faced */
-  gridLabels(r) {
+  gridLabels() {
     const out = [], E = this.eqFrame.matrix, inv = new THREE.Matrix4().copy(E).transpose();
     const eqDir = (ra, dec) => new THREE.Vector3(Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)).applyMatrix4(E).normalize();
     const c = new THREE.Vector3(); this.camera.getWorldDirection(c); c.applyMatrix4(inv);
@@ -306,20 +306,10 @@ export class SkyView {
     out.push({ key: 'sp', cls: 'pole', text: 'South celestial pole', dir: eqDir(0, -90), on, dy: -10 });
     const L = this.eclFrame.matrix, ecDir = lon => new THREE.Vector3(Math.cos(lon * RAD), Math.sin(lon * RAD), 0.012).applyMatrix4(L).normalize();
     for (let lon = 45; lon < 360; lon += 90) out.push({ key: 'e' + lon, cls: 'ecl', text: 'Ecliptic', dir: ecDir(lon), on: this.show.ecliptic, dy: -8 });
-    // the Horizon grid's altitudes, near the left side of the view rather than in the middle: on each
-    // circle of altitude, the point that falls 7% in from the left edge (found by halving), or the
-    // circle's leftmost point if it does not reach so far (high circles, round the zenith)
-    for (let a = 15; a <= 75; a += 15) {
-      let dir = this.dir(a + 1, this.facing + 2);
-      if (r && this.show.altGrid) {
-        const x0 = 0.07 * r.w, xAt = d => { const p = this.project(this.dir(a + 1, this.facing - d), r); return p ? p[0] : Infinity; };
-        let lo = 0, hi = 0;
-        for (let d = 10; d <= 170; d += 10) { if (xAt(d) < xAt(hi)) hi = d; if (xAt(d) <= x0) { hi = d; break; } }
-        if (xAt(hi) <= x0) { for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (xAt(m) > x0) lo = m; else hi = m; } }
-        dir = this.dir(a + 1, this.facing - hi);
-      }
-      out.push({ key: 'a' + a, cls: 'alt', text: a + '°', dir, on: this.show.altGrid });
-    }
+    // the Horizon grid's altitudes, beside the grid's vertical line two lines (30°) left of the one
+    // nearest the middle of the view: facing north, just right of the 330° line (the one right of NW)
+    const azL = Math.round(this.facing / 15) * 15 - 30;
+    for (let a = 15; a <= 75; a += 15) out.push({ key: 'a' + a, cls: 'alt', text: a + '°', dir: this.dir(a + 1, azL + 2), on: this.show.altGrid });
     return out;
   }
 
