@@ -230,6 +230,11 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .viewbar-row .evbtn[aria-expanded="true"], .viewbar-row .evbtn:hover { color: var(--accent-text); }
 #spaceRow .evbtn, #placeRow2 .btn { flex: 1; }
 #spaceRow #frameSeg { flex: 0 0 9.5em; }
+/* the Space / From Earth switch, by the tabs (placed by main.js) */
+.viewseg { position: absolute; margin: 0; width: 220px; background: var(--panel-solid); }
+.viewseg button { padding: 0; }
+.seg.views button.ortho { border-left: 1px solid var(--line-strong); }
+.seg.views button.ortho[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .seg.views button { letter-spacing: 0.08em; }
 /* the axis indicator: bottom left, or on phones under the settings tabs */
 .axes { position: absolute; left: 24px; bottom: 18px; width: 150px; height: 150px; pointer-events: none; overflow: visible; }

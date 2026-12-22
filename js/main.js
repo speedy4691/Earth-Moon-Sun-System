@@ -572,6 +572,7 @@ function frame(now) {
   computeDisplay();
   followFrame();
   view.update(disp, drawnExtent(view.focus), maxDistance());
+  if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
   paintOut();
   const cardK = cardFade();
   applyShift(dt);
@@ -803,6 +804,28 @@ const STD = {
   top: A => A.Z.clone().addScaledVector(A.Y, -1e-4), bottom: A => A.Z.clone().negate().addScaledVector(A.Y, -1e-4),
   iso: A => A.X.clone().sub(A.Y).add(A.Z),
 };
+// Orthographic: the camera stays as it is (its distance sets the zoom, so the wheel, panning and the
+// views all work as before), but its projection is replaced by a parallel one that shows the target's
+// depth at the same size as the perspective did. Labels, picking and the glare project through the
+// same matrix. The stars stay as the backdrop, drawn by their own camera.
+let ortho = false;
+const perspProjection = camera.updateProjectionMatrix.bind(camera);
+camera.updateProjectionMatrix = function () {
+  perspProjection();
+  if (!ortho || state.view !== 'space') return;
+  const d = view.distance(), h = d * Math.tan(camera.fov * Math.PI / 360), w = h * camera.aspect;
+  // the view offset (the focus moved clear of the panels, applyShift) as the perspective applies it
+  let left = -w, top = h, width = 2 * w, height = 2 * h;
+  const o = camera.view;
+  if (o && o.enabled) { left += o.offsetX * width / o.fullWidth; top -= o.offsetY * height / o.fullHeight; width *= o.width / o.fullWidth; height *= o.height / o.fullHeight; }
+  camera.projectionMatrix.makeOrthographic(left, left + width, top, top - height, camera.near, d * 2000);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+};
+function setOrtho(on) {
+  ortho = on;
+  $('orthoBtn').setAttribute('aria-pressed', on);
+  camera.updateProjectionMatrix(); wake();
+}
 function stdView(k) {
   if (state.view !== 'space') return;
   view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100 });
@@ -839,6 +862,7 @@ function setView(v) {
   $('app').classList.toggle('earth-view', earth);
   $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth; $('viewsRow').hidden = earth;
   paintAxes();
+  camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
   openEvents(false);
   hudDirty = true;
   paintSky();
@@ -860,6 +884,7 @@ function wireSky() {
   for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-frame]')) b.addEventListener('click', () => setFrame(b.dataset.frame));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
+  $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
   setFrame(frameName);
   $('evPanel').addEventListener('click', e => {
     const b = e.target.closest('button[data-ms]');
@@ -1135,8 +1160,20 @@ function placeViewbar() {
     if (ev.style.maxHeight !== m) ev.style.maxHeight = m;
   }
 }
+// the Space / From Earth switch: left of the Settings and Guide tabs, as tall as they are; where the
+// clock leaves no room for it there, under them, as wide as they are
+function placeViewSeg() {
+  const a = $('app').getBoundingClientRect(), bar = $('bodiesBar').getBoundingClientRect(), s = $('viewSeg').style;
+  const head = document.querySelector('header.time').getBoundingClientRect(), W = 220;
+  const beside = bar.left - 8 - W > Math.max(head.left + 330, head.right + 12);
+  const v = beside
+    ? { top: bar.top - a.top, left: bar.left - a.left - 8 - W, width: W, height: bar.height }
+    : { top: bar.bottom - a.top + 6, left: bar.left - a.left, width: bar.width, height: 34 };
+  for (const k in v) { const x = v[k].toFixed(1) + 'px'; if (s[k] !== x) s[k] = x; }
+}
 function updateHud() {
   placeViewbar();
+  placeViewSeg();
   renderEvents();
   const d = wall(state.simMs), utc = clockUtc(), place = timeMode === 'Local' && state.view === 'earth';
   timeEls.clock.textContent = fmtTime(d, utc);
@@ -1551,6 +1588,7 @@ function wire() {
       case '5': stdView('top'); break;
       case '6': stdView('bottom'); break;
       case '7': stdView('iso'); break;
+      case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Backspace': goOut(); break;
       case 'Escape':

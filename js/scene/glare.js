@@ -97,14 +97,16 @@ export class SunGlare {
     const v = _v.copy(sunPos).project(camera);
     const d = camera.position.distanceTo(sunPos), tanF = Math.tan(camera.fov * Math.PI / 360);
     // radius of the silhouette: a sphere seen from close by looks wider than R/d
-    const rpx = R / Math.sqrt(Math.max(d * d - R * R, 1e-24)) * (H / 2) / tanF;
+    // (with an orthographic projection, the main view's Ortho, the size does not depend on distance)
+    const ortho = camera.projectionMatrix.elements[15] === 1;
+    const rpx = ortho ? R * camera.projectionMatrix.elements[5] * (H / 2) : R / Math.sqrt(Math.max(d * d - R * R, 1e-24)) * (H / 2) / tanF;
     const x = (v.x * 0.5 + 0.5) * W, y = (v.y * 0.5 + 0.5) * H;
     // behind the camera, or so far off screen that not even the glare reaches in
     // The glare goes with the disc: full while any of it is on screen, gone within 40 px of it leaving.
     // (A veil that outlived the Sun by a margin and then cut out looked like the screen's brightness changing.)
     const out = Math.hypot(Math.max(-x, 0, x - W), Math.max(-y, 0, y - H)) - rpx;
     const edge = 1 - smooth01(out / 40);
-    this.on = v.z < 1 && edge > 0;
+    this.on = v.z < 1 && v.z > -1 && edge > 0;   // in front of the camera and short of the far plane
     if (!this.on) { this.vis = 0; return; }
     this.vis = visibleFraction(camera, sunPos, R, occluders) * edge;
     this.on = this.vis > 0.001;
