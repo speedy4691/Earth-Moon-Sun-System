@@ -16,12 +16,16 @@ import { SUN_INTENSITY } from './scene/shaders.js';
 import { InfoPanel } from './ui/info.js';
 import { InfoCard, TAIL } from './ui/card.js';
 import { HudVisibility, onTap } from './ui/hud.js';
-import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil, fmtRate } from './ui/format.js';
+import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil, fmtRate, yearText } from './ui/format.js';
 
 const $ = id => document.getElementById(id);
 const DAY_MS = 86400000;
-// 1 Jan 1000 in the Julian calendar (6 Jan proleptic Gregorian) to 31 Dec 2999
-const MIN_MS = Date.UTC(1000, 0, 6), MAX_MS = Date.UTC(2999, 11, 31, 23, 59);
+// 1 Jan 6030 BC in the Julian calendar (astronomical year −6029) to 31 Dec AD 6030: long enough to follow
+// the precession of the equinoxes for nearly half its 26,000-year round. Far from today the positions
+// stay good to a degree or so, but Earth's rotation (ΔT, extrapolated) is uncertain by hours, so times of
+// day, and where on Earth an eclipse falls, are not to be trusted there.
+const MIN_MS = fromCivil(-6029, 1, 1, 0, 0, true), MAX_MS = (() => { const d = new Date(0); d.setUTCFullYear(6030, 11, 31); d.setUTCHours(23, 59); return d.getTime(); })();
+const RANGE_MSG = 'The model covers 6030 BC to AD 6030.';
 const VALID_FROM = Date.UTC(1800, 0, 1), VALID_TO = Date.UTC(2051, 0, 1);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The speed slider runs forward only and is logarithmic: its value is log10 |rate|, from real time
@@ -125,7 +129,7 @@ function paintMarks(W, H) {
       if (on && (screenPos || []).some(s => s.onScreen && Math.abs(s.px - x) < 52 && y > s.py - s.rpx - 30 && y < s.py + s.rpx + 12)) on = false;
       if (on && [...(hudBoxes || []), ...extra].some(b => x > b.left - 20 && x < b.right + 20 && y > b.top - 8 && y < b.bottom + 8)) on = false;
       if (on) el.style.transform = `translate(${((_mv.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _mv.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
-      if (m.ms) { const c = calDate(m.ms); el.title = m.title + ', ' + c.d + ' ' + MON[c.m - 1] + ' ' + c.y; }
+      if (m.ms) { const c = calDate(m.ms); el.title = m.title + ', ' + c.d + ' ' + MON[c.m - 1] + ' ' + yearText(c.y); }
     }
     if (el.hidden === on) el.hidden = !on;
   });
@@ -516,11 +520,12 @@ function placeOffsetMin(ms) {
   if (timeMode !== 'Local' || state.view !== 'earth') return 0;
   const f = placeFmt[sky.place] ??= new Intl.DateTimeFormat('en-US', { timeZone: PLACES[sky.place].tz, hourCycle: 'h23',
     year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  ms = Math.max(ms, LMT_BEFORE);   // before standard time a zone keeps its local mean time (and Intl can't read BC years)
   const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, +x.value]));
   const g = new Date(0); g.setUTCFullYear(p.year, p.month - 1, p.day); g.setUTCHours(p.hour, p.minute);
   return Math.round((g.getTime() - Math.floor(ms / 60000) * 60000) / 60000);
 }
-const placeFmt = {};
+const placeFmt = {}, LMT_BEFORE = Date.UTC(1800, 0, 1);
 const clockUtc = () => timeMode !== 'Local' || state.view === 'earth';
 const wall = ms => new Date(ms + placeOffsetMin(ms) * 60000);
 const unwall = x => x - placeOffsetMin(x - placeOffsetMin(x) * 60000) * 60000;
@@ -576,7 +581,7 @@ function stepTime(unit, by) {
     if (to === undefined) to = unwall(fromCivil(y, m, day, c.h, c.min, utc) + rest);
     monthStep = { ms: to, day };
   } else to = from + by * (unit === 'day' ? 86400000 : 3600000);
-  if (to < MIN_MS || to > MAX_MS) { toast('The model covers the years 1000–3000.'); return; }
+  if (to < MIN_MS || to > MAX_MS) { toast(RANGE_MSG); return; }
   setTime(to);
 }
 
@@ -618,7 +623,7 @@ function frame(now) {
   const dtSim = rate() * (Math.abs(rate()) <= 1 ? elapsed : dt);
   if (dtSim) {
     const next = state.simMs + dtSim * 1000;
-    if (next <= MIN_MS || next >= MAX_MS) { state.playing = false; toast('The model covers the years 1000–3000.'); }
+    if (next <= MIN_MS || next >= MAX_MS) { state.playing = false; toast(RANGE_MSG); }
     state.simMs = Math.max(MIN_MS, Math.min(MAX_MS, next));
   }
 
@@ -788,7 +793,7 @@ const pad = n => String(n).padStart(2, '0');
 function fmtEvent(ms, alwaysDate) {
   const utc = clockUtc(), c = { ...civil(wall(ms), utc), ...calDate(ms) }, now = calDate(state.simMs);
   const hm = pad(c.h) + ':' + pad(c.min), same = c.y === now.y && c.m === now.m && c.d === now.d;
-  return (same && !alwaysDate ? '' : c.d + ' ' + MON[c.m - 1] + (c.y !== now.y ? ' ' + c.y : '') + ' ') + hm;
+  return (same && !alwaysDate ? '' : c.d + ' ' + MON[c.m - 1] + (c.y !== now.y ? ' ' + yearText(c.y) : '') + ' ') + hm;
 }
 let evKey = '';
 function openEvents(on) {
@@ -1296,8 +1301,8 @@ function updateHud() {
   const d = wall(state.simMs), utc = clockUtc(), place = timeMode === 'Local' && state.view === 'earth';
   timeEls.clock.textContent = fmtTime(d, utc);
   const nl = leapOff() && nlDate(state.simMs);
-  timeEls.date.textContent = nl ? pad2(nl.d) + ' ' + MON[nl.m - 1] + ' ' + nl.y : fmtDate(d, utc);
-  const julian = nl ? 'no leap days since ' + nlStart().y : civil(d, utc).julian ? 'Julian calendar' : '';
+  timeEls.date.textContent = nl ? pad2(nl.d) + ' ' + MON[nl.m - 1] + ' ' + yearText(nl.y) : fmtDate(d, utc);
+  const julian = nl ? 'no leap days since ' + yearText(nlStart().y) : civil(d, utc).julian ? 'Julian calendar' : '';
   // Scientific shows UT (UT1), which the model takes UTC to be; the two differ by under 0.9 s
   timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? 'Local · ' + tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
   // nothing to say while inside the validated range
@@ -1663,7 +1668,7 @@ function wire() {
   // in the clock's time (local or UT), Julian calendar before 1582
   const goToWhen = () => {
     const t = unwall(parseLocalInput(when.value, clockUtc()));
-    if (Number.isNaN(t) || t < MIN_MS || t > MAX_MS) { toast('Choose a date between the years 1000 and 2999.'); return false; }
+    if (Number.isNaN(t) || t < MIN_MS || t > MAX_MS) { toast('Choose a date between the years 1 and 6030 (earlier years: step back with the year buttons).'); return false; }
     setTime(t); return true;
   };
   whenBtn.addEventListener('click', () => {

@@ -42,9 +42,12 @@ export function fromCivil(y, m, day, h, min, utc = false) {
   return localMs + new Date(localMs).getTimezoneOffset() * 60000;
 }
 
+/** an astronomical year number as people write it: year 0 is 1 BC, −6029 is 6030 BC */
+export const yearText = y => y > 0 ? String(y) : (1 - y) + ' BC';
+
 export function fmtDate(d, utc = false) {
   const c = civil(d, utc);
-  return pad(c.d) + ' ' + MON[c.m - 1] + ' ' + c.y;
+  return pad(c.d) + ' ' + MON[c.m - 1] + ' ' + yearText(c.y);
 }
 export function fmtTime(d, utc = false, secs = true) {
   const c = civil(d, utc);
@@ -57,6 +60,7 @@ export function tzName(d) {
 // value for <input type=datetime-local> (local time or UT, in the calendar of that date)
 export function localInput(d, utc = false) {
   const c = civil(d, utc);
+  if (c.y < 1 || c.y > 9999) return '';   // the browser's date box only takes years 1–9999
   return pad(c.y, 4) + '-' + pad(c.m) + '-' + pad(c.d) + 'T' + pad(c.h) + ':' + pad(c.min);
 }
 export function parseLocalInput(v, utc = false) {
