@@ -64,6 +64,7 @@ export class SkyView {
     // drawn sizes: size 1 the enlarged MOON_DEG and SUN_DEG, 0 their true sizes (about half a degree), in
     // between on a log scale (the From Earth settings' Sun & Moon size)
     this.size = 1; this.moonTrue = 0.52; this.sunTrue = 0.53;
+    this.eclipse = 0;   // how much of the Sun the Moon covers, 0 to 1 (update)
     this.follow = 'Moon';   // the body the view turns with while az is null (Follow Moon / Follow Sun)
 
     // sky (pass 0, behind the stars) and ground (pass 1, over everything below the horizon)
@@ -111,13 +112,13 @@ export class SkyView {
     // uDark: the night side, 0 not drawn (the sky shows through: only the lit part, a crescent as it
     // looks), 1 drawn as a dim disc (the From Earth settings' Moon's night side slider)
     this.moonU = { uMap: { value: tex }, uL: { value: new THREE.Vector3(1, 0, 0) }, uV: { value: new THREE.Vector3(-1, 0, 0) }, uDark: { value: 0 },
-      uZen: this.quadU.uZen, uSun: this.quadU.uSun, uDay: this.quadU.uDay, uTwi: this.quadU.uTwi };
+      uZen: this.quadU.uZen, uSun: this.quadU.uSun, uDay: this.quadU.uDay, uTwi: this.quadU.uTwi, uSunR: { value: 0.07 } };
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(D * Math.tan(MOON_DEG * RAD / 2), 48, 32), new THREE.ShaderMaterial({
-      uniforms: this.moonU, depthTest: false, depthWrite: false,
+      uniforms: this.moonU, depthTest: false, depthWrite: false, transparent: true,
       vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN; varying vec3 vW;
         void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
           gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uV; uniform float uDark; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uV; uniform float uDark; uniform float uSunR; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
         ${SKY_COLOUR}
         void main() {
           vec3 t = texture2D(uMap, vUv).rgb;
@@ -133,11 +134,20 @@ export class SkyView {
           vec3 moon = t * (1.6 * l + 0.03 + 0.22 * uDark * (1.0 - l));
           // (the sky quad writes its colour as it is, while this output is converted to sRGB below: so the
           // sky's colour is taken back to linear first, and comes out the same as the quad's around it)
-          vec3 s = skyColour(normalize(vW)), sl = mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s));
+          // Near the Sun the sky behind is brightened by the Sun's glow (the sprite, drawn before): the night
+          // side takes that too (the sprite's own fall-off: 0.55 at 36% of its radius, to nothing at its
+          // edge), so it leaves no hole in it; and where it is in front of the Sun's disc (an eclipse) it is
+          // a dark silhouette
+          float ang = acos(clamp(dot(normalize(vW), uSun), -1.0, 1.0)), u = ang / (uSunR / 0.34);
+          vec3 s = skyColour(normalize(vW));
+          s = mix(s, vec3(1.0, 0.88, 0.67), 0.55 * clamp(1.0 - (u - 0.36) / 0.64, 0.0, 1.0));
+          vec3 sl = mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s));
+          sl = mix(vec3(0.004, 0.005, 0.008), sl, smoothstep(uSunR * 0.97, uSunR * 1.03, ang));
           gl_FragColor = vec4(mix(sl, moon, a), 1.0);
           #include <colorspace_fragment>
         }`,
     }));
+    this.moon.renderOrder = 2;   // after the Sun, which it covers in an eclipse
     this.moonOrient = new THREE.Group(); this.moonOrient.add(this.moon);
     // placed by moonFix: the Moon's place, and the squeeze that keeps it round anywhere on screen (render)
     this.moonFix = new THREE.Group(); this.moonFix.matrixAutoUpdate = false; this.moonFix.add(this.moonOrient);
@@ -200,8 +210,15 @@ export class SkyView {
     this.pin.add(this.pinHead, this.pinStem, this.pinFace);
   }
 
-  get moonDeg() { return this.moonTrue * Math.pow(MOON_DEG / this.moonTrue, this.size); }
-  get sunDeg() { return this.sunTrue * Math.pow(SUN_DEG / this.sunTrue, this.size); }
+  // Enlarged, the discs would overlap long before the real ones do (a Moon 0.3° from the Sun would cover
+  // it entirely): so as the Moon comes within 12° of the Sun both shrink toward their true sizes, true
+  // within 1.5°, and an eclipse shows as it is at any setting
+  get sizeNow() {
+    const sep = Math.acos(Math.max(-1, Math.min(1, this.sunDir.dot(this.moonDir)))) / RAD;
+    return this.size * THREE.MathUtils.smoothstep(sep, 1.5, 12);
+  }
+  get moonDeg() { return this.moonTrue * Math.pow(MOON_DEG / this.moonTrue, this.sizeNow); }
+  get sunDeg() { return this.sunTrue * Math.pow(SUN_DEG / this.sunTrue, this.sizeNow); }
 
   get facing() { return this.az ?? (this.follow === 'Sun' ? this.sunAz : this.moonAz); }
 
@@ -228,6 +245,20 @@ export class SkyView {
     this.sunDir.copy(at(A.Body.Sun)); this.moonDir.copy(at(A.Body.Moon));
     // their true sizes as seen from the place (degrees across)
     this.moonTrue = 2 * Math.asin(1737.4 / dist[A.Body.Moon]) / RAD; this.sunTrue = 2 * Math.asin(695700 / dist[A.Body.Sun]) / RAD;
+    // a solar eclipse: how much of the Sun's disc the Moon covers, from their true sizes and the angle
+    // between them as seen from the place (the area two circles share, over the Sun's)
+    {
+      const rs = this.sunTrue / 2, rm = this.moonTrue / 2, d = Math.acos(Math.max(-1, Math.min(1, this.sunDir.dot(this.moonDir)))) / RAD;
+      let f = 0;
+      if (d >= rs + rm) f = 0;
+      else if (d <= Math.abs(rm - rs)) f = rm >= rs ? 1 : (rm * rm) / (rs * rs);
+      else {
+        const a = rs * rs * Math.acos((d * d + rs * rs - rm * rm) / (2 * d * rs)), b = rm * rm * Math.acos((d * d + rm * rm - rs * rs) / (2 * d * rm));
+        const c = 0.5 * Math.sqrt((-d + rs + rm) * (d + rs - rm) * (d - rs + rm) * (d + rs + rm));
+        f = (a + b - c) / (Math.PI * rs * rs);
+      }
+      this.eclipse = Math.max(0, Math.min(1, f));
+    }
     const hor = v => {
       const alt = Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD;
       const az = (Math.atan2(-v.dot(this.west), v.dot(this.north)) / RAD + 360) % 360;
@@ -281,8 +312,11 @@ export class SkyView {
     cam.lookAt(this.dir(this.az === null ? this.followAlt() : this.alt, this.facing)); cam.updateMatrixWorld();
     this.quadU.uM.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
     // daylight: full above the horizon, gone once the Sun is 12° below (nautical twilight's end)
-    const day = THREE.MathUtils.smoothstep(this.sunAlt, -12, 2);
-    this.quadU.uDay.value = THREE.MathUtils.smoothstep(this.sunAlt, -4, 6);
+    // In an eclipse the daylight is what is left of the Sun: the eye hardly notices until most of it is
+    // covered, then the sky darkens quickly; at totality to about deep twilight, the brighter stars out
+    const left = Math.pow(1 - this.eclipse, 0.35);
+    const day = THREE.MathUtils.smoothstep(this.sunAlt, -12, 2) * (0.12 + 0.88 * left);
+    this.quadU.uDay.value = THREE.MathUtils.smoothstep(this.sunAlt, -4, 6) * (0.1 + 0.9 * left);   // totality: a deep blue, not night
     this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
     // The camera's projection keeps lines straight but stretches what is off-centre: a sphere θ from
     // the middle of the view comes out 1/cos θ larger across and 1/cos²θ along the line from the
@@ -297,6 +331,7 @@ export class SkyView {
     };
     const sq = keepRound(this.sunDir);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
+    this.moonU.uSunR.value = this.sunDeg * RAD / 2;   // the drawn Sun's radius (radians), for the Moon's silhouette
     const fs = Math.tan(this.sunDeg * RAD / 2) / Math.tan(SUN_DEG * RAD / 2);
     this.sun.scale.set(this.sunScale * sq.c * fs, this.sunScale * sq.c * fs, 1);
     this.moonU.uV.value.copy(this.moonDir).negate();
