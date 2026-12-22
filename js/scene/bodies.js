@@ -21,7 +21,7 @@ const FIREFOX = UA.includes('Firefox') ? +(UA.match(/Firefox\/(\d+)/) || [0, 0])
 const BITMAPS = typeof createImageBitmap === 'function' && SAFARI >= 17 && FIREFOX >= 98;
 
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _v = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
+const _v = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
 
 function uranusRingTexture() {
   // 1-D opacity profile from the measured ring radii, widths and optical depths
@@ -90,6 +90,9 @@ export class BodyViews {
     this.loader = new THREE.TextureLoader();
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.shared = shared;   // { nightOn: {value}, bright: {value} }
+    // where Earth's day ends: the Sun's altitude (degrees, below the horizon) at sunrise and sunset
+    this.dayEdge = { value: 0.833 };
+    this.refraction = true;
     this.onChange = () => {};   // called when something finishes loading
     this.month = 0;             // of the simulated date, 1–12 (setMonth), for the monthly maps
     this.monthSwitched = -Infinity;
@@ -164,14 +167,14 @@ export class BodyViews {
     const extinction = def.atmosphere && def.atmosphere.tauZenith;
     v.nightU = t.night ? { value: null } : null;
     v.pending = !!(t.map || t.night || t.clouds || t.rough);
-    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth' });
+    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth', dayEdge: this.dayEdge });
     v.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), mat);
     v.mesh.userData.name = def.name;
     orient.add(v.mesh);
 
     if (t.clouds) {
       const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, roughness: 1 });
-      patchBodyMaterial(cm, u, { extinction, bright: this.shared.bright, clearDay: def.name === 'Earth' });
+      patchBodyMaterial(cm, u, { extinction, bright: this.shared.bright, clearDay: def.name === 'Earth', dayEdge: this.dayEdge });
       v.clouds = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), cm);
       v.clouds.visible = false;
       orient.add(v.clouds);
@@ -194,9 +197,15 @@ export class BodyViews {
       v.lat = { group: new THREE.Group(), eq, tropics, polar };
       // the day/night line: in the Earth's group, not turning with it; set in update()
       // (a thin band rather than a 1-pixel line, so that it reads clearly at every size)
-      v.term = new THREE.Mesh(new THREE.TorusGeometry(1, 0.009, 6, 360).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff9d57 }));
-      group.add(v.term);
-      v.lat.group.add(eq, ...tropics, ...polar);
+      // (a thin ribbon on the surface rather than a 1-pixel line, so that it reads at every size; its
+      // points are set each frame in update, in the same frame as the latitude lines)
+      const N = 360, geo = new THREE.BufferGeometry(), idx = [];
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 2 * 3), 3));
+      for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+      geo.setIndex(idx);
+      v.term = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff9d57, side: THREE.DoubleSide }));
+      v.term.frustumCulled = false;
+      v.lat.group.add(eq, ...tropics, ...polar, v.term);
       orient.add(v.lat.group);
     }
     if (def.atmosphere) {
@@ -344,8 +353,12 @@ export class BodyViews {
         v.lat.group.scale.copy(v.mesh.scale).multiplyScalar(1.004);
         // mean obliquity of the date (IAU 2006, enough here: it changes by under 0.01° a century)
         const eps = (23.439279 - 0.0130102 * (snap.tt / 36525)) * Math.PI / 180;
-        for (const l of v.lat.tropics) { l.position.y = l.userData.sign * Math.sin(eps); l.scale.set(Math.cos(eps), 1, Math.cos(eps)); }
-        for (const l of v.lat.polar) { l.position.y = l.userData.sign * Math.cos(eps); l.scale.set(Math.sin(eps), 1, Math.sin(eps)); }
+        // Latitudes are geodetic (from the local vertical), and the group is the ellipsoid squeezed to a
+        // unit sphere, where a circle of latitude φ lies at the parametric latitude β, tan β = (b/a) tan φ
+        // (at the polar circles β is 0.07° nearer the equator than φ: about 8 km on the ground)
+        const ba = def.shape[2] / def.shape[0], at = (l, phi) => { const b = Math.atan(ba * Math.tan(phi)); l.position.y = l.userData.sign * Math.sin(b); l.scale.set(Math.cos(b), 1, Math.cos(b)); };
+        for (const l of v.lat.tropics) at(l, eps);
+        for (const l of v.lat.polar) at(l, Math.PI / 2 - eps);
         v.lat.eq.visible = this.showEquator; for (const l of v.lat.tropics) l.visible = this.showTropics;
         for (const l of v.lat.polar) l.visible = this.showPolar;
       }
@@ -395,15 +408,34 @@ export class BodyViews {
     }
     // Earth's day/night line, where the Sun rises or sets: its top edge on the horizon, lifted by the
     // air, as almanacs and the Sun & Moon times count it, so 0.833° past the geometric terminator on
-    // the night side (about 90 km). A circle about the line from Earth to the Sun.
+    // the night side (about 90 km); with the settings' Refraction off, the Sun's centre on the
+    // geometric horizon. "Horizon" is the local one, square to the ellipsoid's normal n, so the line
+    // is the set of surface points whose normal makes 90° + edge with the Sun's direction s:
+    // n = −sin(edge) s + cos(edge) (cos θ e1 + sin θ e2), and the point with normal n on the
+    // ellipsoid (a, a, b) is (a²n_x, b²n_y, a²n_z) / √(a²n_x² + b²n_y² + a²n_z²). Built in the latitude
+    // lines' frame (body axes, the ellipsoid squeezed to a unit sphere), so divided by (a, b, a).
     const e = this.views.Earth;
+    this.dayEdge.value = this.refraction ? 0.833 : 0;
     if (e && e.term) {
       e.term.visible = this.showTerminator;
-      _v.subVectors(this.views.Sun.group.position, e.group.position).normalize();
-      const h = 0.833 * Math.PI / 180, R = e.R * 1.004;
-      e.term.quaternion.setFromUnitVectors(_Y, _v);
-      e.term.position.copy(_v).multiplyScalar(-Math.sin(h) * R);
-      e.term.scale.set(Math.cos(h) * R, 1, Math.cos(h) * R);
+      if (this.showTerminator) {
+        const s = _v.subVectors(this.views.Sun.group.position, e.group.position).normalize().applyQuaternion(_q.copy(e.orient.quaternion).invert());
+        const e1 = _x.set(0, 1, 0).cross(s).normalize(), e2 = _z.crossVectors(s, e1);
+        const h = this.dayEdge.value * Math.PI / 180, a = e.def.shape[0], b = e.def.shape[2], w = 0.008;
+        const pos = e.term.geometry.attributes.position, N = pos.count / 2 - 1;
+        for (let i = 0; i <= N; i++) {
+          const th = i / N * 2 * Math.PI;
+          for (const [j, dh] of [[0, -w], [1, w]]) {
+            const c = Math.cos(h + dh), sn = -Math.sin(h + dh);
+            const nx = sn * s.x + c * (Math.cos(th) * e1.x + Math.sin(th) * e2.x);
+            const ny = sn * s.y + c * (Math.cos(th) * e1.y + Math.sin(th) * e2.y);
+            const nz = sn * s.z + c * (Math.cos(th) * e1.z + Math.sin(th) * e2.z);
+            const k = Math.sqrt(a * a * nx * nx + b * b * ny * ny + a * a * nz * nz);
+            pos.setXYZ(2 * i + j, a * nx / k, b * ny / k, a * nz / k);
+          }
+        }
+        pos.needsUpdate = true;
+      }
     }
   }
 }

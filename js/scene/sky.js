@@ -184,7 +184,8 @@ export class SkyView {
     const R = A.Rotation_HOR_EQJ(t, o), axis = (x, y, z) => sceneOf(A.RotateVector(R, new A.Vector(x, y, z, t)));
     this.north.copy(axis(1, 0, 0)); this.west.copy(axis(0, 1, 0)); this.zen.copy(axis(0, 0, 1));
     // as seen from the place, of date, refracted: altitude and azimuth, then the scene's direction
-    const at = b => { const e = A.Equator(b, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, 'normal'); return this.dir(h.altitude, h.azimuth); };
+    const refr = this.refraction === false ? undefined : 'normal';   // (the settings' Refraction)
+    const at = b => { const e = A.Equator(b, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, refr); return this.dir(h.altitude, h.azimuth); };
     this.sunDir.copy(at(A.Body.Sun)); this.moonDir.copy(at(A.Body.Moon));
     const hor = v => {
       const alt = Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD;

@@ -5,7 +5,9 @@
 //   spaceEvents: the Moon's four phases, the equinoxes and solstices, Earth's perihelion and aphelion,
 //     and the Moon's perigee and apogee, the last before an instant and the next after it.
 // Rising and setting are as almanacs give them: the top edge of the disc on the horizon, with the
-// atmosphere's refraction.
+// atmosphere's refraction; with `refraction` off (the settings' Refraction), the geometric ones: the
+// centre of the disc on the horizon, no air.
+const riseSet = (body, o, dir, t, limit, refr) => refr ? A.SearchRiseSet(body, o, dir, t, limit) : A.SearchAltitude(body, o, dir, t, limit, 0);
 
 import { A } from './ephemeris.js';
 
@@ -14,30 +16,30 @@ const T = ms => A.MakeTime(new Date(ms));
 const ms = t => t.date.getTime();
 
 export const PLACE_EVENTS = [
-  { key: 'sunrise', body: 'Sun', label: 'Sunrise', find: (o, t, d) => A.SearchRiseSet(A.Body.Sun, o, +1, t, d * 2) },
+  { key: 'sunrise', body: 'Sun', label: 'Sunrise', find: (o, t, d, r) => riseSet(A.Body.Sun, o, +1, t, d * 2, r) },
   { key: 'sunnoon', body: 'Sun', label: 'Solar noon', find: (o, t, d) => A.SearchHourAngle(A.Body.Sun, o, 0, t, d).time },
-  { key: 'sunset', body: 'Sun', label: 'Sunset', find: (o, t, d) => A.SearchRiseSet(A.Body.Sun, o, -1, t, d * 2) },
+  { key: 'sunset', body: 'Sun', label: 'Sunset', find: (o, t, d, r) => riseSet(A.Body.Sun, o, -1, t, d * 2, r) },
   { key: 'sunmid', body: 'Sun', label: 'Solar midnight', find: (o, t, d) => A.SearchHourAngle(A.Body.Sun, o, 12, t, d).time },
-  { key: 'moonrise', body: 'Moon', label: 'Moonrise', find: (o, t, d) => A.SearchRiseSet(A.Body.Moon, o, +1, t, d * 3) },
+  { key: 'moonrise', body: 'Moon', label: 'Moonrise', find: (o, t, d, r) => riseSet(A.Body.Moon, o, +1, t, d * 3, r) },
   { key: 'moonnoon', body: 'Moon', label: 'Lunar noon', find: (o, t, d) => A.SearchHourAngle(A.Body.Moon, o, 0, t, d).time },
-  { key: 'moonset', body: 'Moon', label: 'Moonset', find: (o, t, d) => A.SearchRiseSet(A.Body.Moon, o, -1, t, d * 3) },
+  { key: 'moonset', body: 'Moon', label: 'Moonset', find: (o, t, d, r) => riseSet(A.Body.Moon, o, -1, t, d * 3, r) },
   { key: 'moonmid', body: 'Moon', label: 'Lunar midnight', find: (o, t, d) => A.SearchHourAngle(A.Body.Moon, o, 12, t, d).time },
 ];
 
 /** the next (dir +1) or last (dir −1) of each event at the place, from instant `at` */
-export function placeEvents(place, at, dir) {
+export function placeEvents(place, at, dir, refraction = true) {
   const o = new A.Observer(place.lat, place.lon, 0), t = T(at + dir * 60000);   // a minute on, so a jump moves on
   return PLACE_EVENTS.map(e => {
     let r = null;
-    try { r = e.find(o, t, dir); } catch { r = null; }
+    try { r = e.find(o, t, dir, refraction); } catch { r = null; }
     return { ...e, ms: r ? ms(r) : null };
   });
 }
 
-/** altitude and azimuth (degrees, with refraction) of a body seen from the place at instant `at` */
-export function placeHorizon(place, body, at) {
+/** altitude and azimuth (degrees, with refraction unless turned off) of a body seen from the place at instant `at` */
+export function placeHorizon(place, body, at, refraction = true) {
   const o = new A.Observer(place.lat, place.lon, 0), t = T(at);
-  const e = A.Equator(A.Body[body], t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, 'normal');
+  const e = A.Equator(A.Body[body], t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, refraction ? 'normal' : undefined);
   return { alt: h.altitude, az: h.azimuth };
 }
 

@@ -28,6 +28,7 @@ made or endorsed by the original author.
 - The clock always shows local time: the switch to Scientific (UT, TT, ΔT, Julian Date) is removed.
 - Standard views (Top, Bottom, Front, Back, Left, Right, Isometric; keys 1–7 as in SolidWorks; and North pole, 8, down Earth's spin axis) in a Views list over an axis indicator, with the ecliptic as the XY plane and X toward the March equinox, and an orthographic projection (O) to compare with the perspective one. The right mouse button rolls the view about the line of sight, and turning (wheel held, Shift + drag, one finger) is about the screen's own axes, so it stays natural after a roll (`js/scene/view.js`). The Space / From Earth switch sits by the Settings and Guide tabs.
 - Earth's day side lit nearly evenly up to a sharp edge where the Sun rises or sets (as almanacs count it), instead of a photograph's gradual fall-off (`clearDay` in `js/scene/shaders.js`); a day/night line on the same edge (orange, off by default), equator (gold), tropics (dashed) and polar circles (dashed blue), toggled in the settings (`js/scene/bodies.js`).
+- A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.

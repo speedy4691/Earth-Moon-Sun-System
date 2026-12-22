@@ -34,7 +34,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
 
@@ -582,7 +582,7 @@ function frame(now) {
   const origin = view.origin;
   // simulated time per rendered frame, for rotation blur and to hide bodies that would strobe
   const perFrame = rate() * frameDt;
-  bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator;
+  bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator; bodies.refraction = state.show.refraction;
   bodies.update(snap, disp, origin, scale, perFrame);
   for (const def of BODIES) {
     const v = bodies.views[def.name];
@@ -685,6 +685,7 @@ function renderSky() {
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   sky.frame = { hor: clamp(2 * (bottom - 64) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
   sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid, ecliptic: state.show.ecliptic };
+  sky.refraction = state.show.refraction;
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
   const put = (el, v, dy = 0) => {
@@ -728,12 +729,12 @@ function openEvents(on) {
 function renderEvents() {
   const el = $('evPanel');
   if (el.hidden) return;
-  const key = [state.view, sky.place, state.dir, timeMode, Math.floor(state.simMs / 60000)].join('|');
+  const key = [state.view, sky.place, state.dir, timeMode, state.show.refraction, Math.floor(state.simMs / 60000)].join('|');
   if (key === evKey) return;
   evKey = key;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   if (state.view === 'earth') {
-    const list = placeEvents(PLACES[sky.place], state.simMs, state.dir < 0 ? -1 : 1);
+    const list = placeEvents(PLACES[sky.place], state.simMs, state.dir < 0 ? -1 : 1, state.show.refraction);
     const col = body => `<div class="ev-col"><h3>${body}${state.dir < 0 ? ', last' : ''}</h3>` + list.filter(e => e.body === body).map(e =>
       `<button type="button" class="ev-row" data-ms="${e.ms ?? ''}" data-body="${e.body}" ${e.ms === null ? 'disabled' : ''}><b>${esc(e.label)}</b><span>${e.ms === null ? '—' : fmtEvent(e.ms)}</span></button>`).join('') + '</div>';
     el.innerHTML = `<div class="ev-grid">${col('Sun')}${col('Moon')}</div>`;
@@ -754,7 +755,7 @@ function jumpToEvent(ms, body) {
   openEvents(false);   // out of the way of what it jumped to
   if (state.view === 'earth') {
     if (body === 'Moon') { sky.az = null; }
-    else { const h = placeHorizon(PLACES[sky.place], body, ms); sky.az = h.az; sky.alt = sky.frameAlt(h.alt); }
+    else { const h = placeHorizon(PLACES[sky.place], body, ms, state.show.refraction); sky.az = h.az; sky.alt = sky.frameAlt(h.alt); }
     paintSky();
   }
 }

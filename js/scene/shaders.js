@@ -168,6 +168,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     Object.assign(sh.uniforms, u);
     sh.uniforms.uBright = opts.bright || { value: 0 };
     if (opts.night) { sh.uniforms.uNight = opts.night; sh.uniforms.uNightOn = opts.nightOn; }
+    if (opts.clearDay) sh.uniforms.uDayEdge = opts.dayEdge;
     // The mesh's flat facets lie up to 5 km (Earth, 96 × 64 segments) inside the true surface, and
     // at a low Sun that moves a shadow computed there sideways by 5 km · cot(altitude): 30 km at 10°.
     // So the point is lifted back onto the ellipsoid per fragment. The mesh is a unit sphere
@@ -176,7 +177,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     sh.vertexShader = VARYINGS + 'uniform float uPhysScale;\n' + sh.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n  vOmRel = mat3(modelMatrix) * transformed * uPhysScale;\n  vOmUnit = transformed;');
-    let frag = VARYINGS + COMMON + 'uniform float uBlurU;\nuniform int uBlurN;\nuniform float uBright;\n';
+    let frag = VARYINGS + COMMON + 'uniform float uBlurU;\nuniform int uBlurN;\nuniform float uBright;\n' + (opts.clearDay ? 'uniform float uDayEdge;\n' : '');
     if (opts.night) frag += 'uniform sampler2D uNight;\nuniform float uNightOn;\n';
     let body = sh.fragmentShader;
     if (opts.blur) {
@@ -226,15 +227,18 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     // Clear day (Earth, for teaching): the ground and clouds lit almost evenly wherever the Sun is up,
     // ending in a sharp edge where it rises or sets (its top edge on the horizon, refracted: 0.833°
     // below the geometric horizon, as the day/night line and the Sun & Moon times count it), instead
-    // of Lambert's fall-off, which leaves the last third of the day side too dark to see where day
+    // of Lambert's fall-off (uDayEdge: 0.833°, or 0 with the settings' Refraction off: the Sun's
+    // centre on the geometric horizon), which leaves the last third of the day side too dark to see where day
     // ends. The relief of the normal map is kept in a softened form; the reddening of the low Sun
     // stays as a warm rim along the edge.
     const clear = !opts.clearDay ? '' : /* glsl */`
   {
-    vec3 up = normalize(omP), sunW = normalize(uSunRel - omP);
-    float h = degrees(asin(clamp(dot(up, sunW), -1.0, 1.0)));      // the Sun's altitude there
-    float day = smoothstep(-0.833 - 0.35, -0.833 + 0.35, h);
+    vec3 sunW = normalize(uSunRel - omP);
     vec3 sunV = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
+    // the Sun's altitude there, from the local vertical (the ellipsoid's normal, as latitudes and
+    // horizons are measured), not the direction from Earth's centre: they differ by up to 0.19°
+    float h = degrees(asin(clamp(dot(normalize(nonPerturbedNormal), sunV), -1.0, 1.0)));
+    float day = smoothstep(-uDayEdge - 0.35, -uDayEdge + 0.35, h);
     float shade = mix(max(dot(normal, sunV), 0.0), 1.0, 0.6);
     reflectedLight.directDiffuse = vec3(${(() => { const c = new THREE.Color(0xfff6ea).multiplyScalar(SUN_INTENSITY); return [c.r, c.g, c.b].map(x => x.toFixed(4)).join(', '); })()})
       * BRDF_Lambert(material.diffuseColor) * omLight * shade * day;
