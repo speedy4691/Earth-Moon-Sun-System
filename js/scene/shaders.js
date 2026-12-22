@@ -161,6 +161,7 @@ const VARYINGS = 'varying vec3 vOmRel;\nvarying vec3 vOmUnit;\n';
  * opts.lunar: airless regolith photometry (see below) instead of Lambert's law
  * opts.extinction: [τR, τG, τB] zenith optical depth of an atmosphere that the sunlight crosses
  * opts.bright: uniform { value } of the Night sides slider's light (0: off)
+ * opts.clearDay: Earth's teaching shading (see below)
  */
 export function patchBodyMaterial(mat, u, opts = {}) {
   mat.onBeforeCompile = sh => {
@@ -219,14 +220,30 @@ export function patchBodyMaterial(mat, u, opts = {}) {
   {
     float cz = dot(normalize(omP), normalize(uSunRel - omP));
     float z = degrees(acos(clamp(cz, 0.0, 1.0)));
-    float X = 1.0 / (max(cz, 0.0) + 0.50572 * pow(96.07995 - z, -1.6364));
+    float X = 1.0 / (max(cz, 0.0) + 0.50572 * pow(96.07995 - z, -1.6364));${opts.clearDay ? '\n    X = min(X, 6.0);   // (clear day: a warm edge, not a dark one)' : ''}
     omLight *= exp(-vec3(${opts.extinction.map(x => x.toFixed(3)).join(', ')}) * (X - 1.0));
+  }`;
+    // Clear day (Earth, for teaching): the ground and clouds lit almost evenly wherever the Sun is up,
+    // ending in a sharp edge where it rises or sets (its top edge on the horizon, refracted: 0.833°
+    // below the geometric horizon, as the day/night line and the Sun & Moon times count it), instead
+    // of Lambert's fall-off, which leaves the last third of the day side too dark to see where day
+    // ends. The relief of the normal map is kept in a softened form; the reddening of the low Sun
+    // stays as a warm rim along the edge.
+    const clear = !opts.clearDay ? '' : /* glsl */`
+  {
+    vec3 up = normalize(omP), sunW = normalize(uSunRel - omP);
+    float h = degrees(asin(clamp(dot(up, sunW), -1.0, 1.0)));      // the Sun's altitude there
+    float day = smoothstep(-0.833 - 0.35, -0.833 + 0.35, h);
+    vec3 sunV = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
+    float shade = mix(max(dot(normal, sunV), 0.0), 1.0, 0.6);
+    reflectedLight.directDiffuse = vec3(${(() => { const c = new THREE.Color(0xfff6ea).multiplyScalar(SUN_INTENSITY); return [c.r, c.g, c.b].map(x => x.toFixed(4)).join(', '); })()})
+      * BRDF_Lambert(material.diffuseColor) * omLight * shade * day;
   }`;
     body = body.replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
   vec3 omP = vOmRel / length(vOmUnit);   // on the true surface (see the vertex shader)
   vec3 omLight = omSunlight(omP);${ext}
   reflectedLight.directDiffuse *= omLight;
-  reflectedLight.directSpecular *= omLight;${lunar}
+  reflectedLight.directSpecular *= omLight;${lunar}${clear}
   // The Night sides slider (off by default; not physical): a dim light from the viewer's direction, so
   // the side facing the camera is lit, night sides and eclipse shadows included, with Lambert
   // shading that keeps the body round. Added after the shadows, so it never changes them.
@@ -250,7 +267,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     }
     sh.fragmentShader = body.replace('#include <common>', '#include <common>\n' + frag);
   };
-  mat.customProgramCacheKey = () => 'om' + (opts.night ? 'N' : '') + (opts.blur ? 'B' : '') + (opts.lunar ? 'L' : '') + (opts.extinction ? 'X' + opts.extinction.join() : '');
+  mat.customProgramCacheKey = () => 'om' + (opts.night ? 'N' : '') + (opts.blur ? 'B' : '') + (opts.lunar ? 'L' : '') + (opts.extinction ? 'X' + opts.extinction.join() : '') + (opts.clearDay ? 'C' : '');
 }
 
 // ---- Sun: the white-light photosphere ----------------------------------------------------------

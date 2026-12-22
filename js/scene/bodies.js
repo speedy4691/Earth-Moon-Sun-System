@@ -98,7 +98,7 @@ export class BodyViews {
     this.axis = spinAxis();
     scene.add(this.axis);
     this.axisOf = null;
-    this.showEquator = true; this.showTropics = true; this.showPolar = true; this.showTerminator = true;   // Earth's equator and tropics (main.js settings)
+    this.showEquator = true; this.showTropics = true; this.showPolar = true; this.showTerminator = false;   // Earth's equator and tropics (main.js settings)
     // the decoded images are freed once on the GPU (tex), so after a lost context the maps are
     // fetched again
     renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -164,14 +164,14 @@ export class BodyViews {
     const extinction = def.atmosphere && def.atmosphere.tauZenith;
     v.nightU = t.night ? { value: null } : null;
     v.pending = !!(t.map || t.night || t.clouds || t.rough);
-    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction });
+    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth' });
     v.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), mat);
     v.mesh.userData.name = def.name;
     orient.add(v.mesh);
 
     if (t.clouds) {
       const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, roughness: 1 });
-      patchBodyMaterial(cm, u, { extinction, bright: this.shared.bright });
+      patchBodyMaterial(cm, u, { extinction, bright: this.shared.bright, clearDay: def.name === 'Earth' });
       v.clouds = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), cm);
       v.clouds.visible = false;
       orient.add(v.clouds);
