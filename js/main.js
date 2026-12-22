@@ -542,7 +542,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = (now - last) / 1000, dt = Math.min(0.1, elapsed);
   last = now;
-  const active = state.playing || view.tween || view.rolling || view.zoomLeft || scaleAnim || nightAnim || now < wakeUntil || shift.x !== shiftTo.x || shift.y !== shiftTo.y || sway.moving;
+  const active = state.playing || view.tween || view.busy() || view.zoomLeft || scaleAnim || nightAnim || now < wakeUntil || shift.x !== shiftTo.x || shift.y !== shiftTo.y || sway.moving;
   if (!active) {
     if (hudDirty) { lastHud = now; hudDirty = false; updateHud(); }
     return;
@@ -793,7 +793,7 @@ function setOrtho(on) {
 }
 function stdView(k) {
   if (state.view !== 'space') return;
-  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, roll: 0 });
+  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, upright: true });
   wake();
 }
 // the axis indicator: each axis as the camera sees it, the nearer ones drawn over the farther

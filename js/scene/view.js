@@ -27,21 +27,49 @@ export class View {
     // nothing. (OrbitControls swaps turning and moving while Shift, Ctrl or Cmd is held, which gives
     // trackpads, without a wheel to hold, a way to turn: Shift + drag.)
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: null };
-    // The right button turns the view about the line of sight (roll), as one twists a sheet of paper:
-    // the angle the pointer moves through about the middle of the screen. OrbitControls keeps the
-    // camera upright, so the roll is applied on top of it each frame (update), and a standard view
-    // eases it back to 0 (flyTo's roll).
-    this.roll = 0; this.rolling = null;
+    // Turning is done here, not by OrbitControls, which turns about the world's up and keeps the
+    // camera upright, so after a roll its drags went sideways. Here a drag turns the view about the
+    // screen's own axes: across, about the screen's vertical; up and down, about its horizontal; and
+    // with the right button, about the line of sight (roll), by the angle the pointer moves through
+    // round the middle of the screen. The camera's up vector carries the orientation, and
+    // OrbitControls (rotation off) only aims the camera with it, pans and limits the distance.
+    // The middle button turns, as does the left with Shift, Ctrl or Cmd (trackpads), and one finger.
+    // As OrbitControls did, a drag is eased: it adds to the turn still to be made (`turnLeft`), which
+    // update() makes a share of each frame, so the view glides on a little after release.
+    this.controls.enableRotate = false;
+    this.controls.touches = { ONE: null, TWO: null };
+    this.turnLeft = new THREE.Vector2();   // radians still to turn: x about the screen's vertical, y about its horizontal
+    this.dragging = null;
+    const fingers = new Set();
     const angle = e => { const b = dom.getBoundingClientRect(); return Math.atan2(-(e.clientY - b.top - b.height / 2), e.clientX - b.left - b.width / 2); };
     dom.addEventListener('contextmenu', e => e.preventDefault());
-    dom.addEventListener('pointerdown', e => { if (e.button === 2) { this.rolling = { id: e.pointerId, a: angle(e) }; this._yield(); } });
+    dom.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') {
+        fingers.add(e.pointerId);
+        this.dragging = fingers.size === 1 ? { id: e.pointerId, kind: 'turn', x: e.clientX, y: e.clientY } : null;
+        return;
+      }
+      const kind = e.button === 2 ? 'roll' : e.button === 1 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey)) ? 'turn' : null;
+      if (!kind) return;
+      this.dragging = { id: e.pointerId, kind, x: e.clientX, y: e.clientY, a: angle(e) };
+      if (kind === 'roll') this._yield();
+    });
     window.addEventListener('pointermove', e => {
-      const r = this.rolling;
-      if (!r || e.pointerId !== r.id) return;
-      const a = angle(e); let d = a - r.a; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-      this.roll -= d; r.a = a;
+      const d = this.dragging;
+      if (!d || e.pointerId !== d.id) return;
+      if (d.kind === 'roll') {
+        const a = angle(e); let da = a - d.a; da -= 2 * Math.PI * Math.round(da / (2 * Math.PI));
+        d.a = a; this.rollBy(-da);
+      } else {
+        const k = 2 * Math.PI / (dom.clientHeight || 1);
+        this.turnLeft.x -= (e.clientX - d.x) * k; this.turnLeft.y -= (e.clientY - d.y) * k;
+        d.x = e.clientX; d.y = e.clientY;
+      }
     }, { passive: true });
-    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (this.rolling && e.pointerId === this.rolling.id) this.rolling = null; }, { passive: true });
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => {
+      fingers.delete(e.pointerId);
+      if (this.dragging && e.pointerId === this.dragging.id) this.dragging = null;
+    }, { passive: true });
     // no browser auto-scroll on a wheel press
     dom.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     this.dom = dom;
@@ -221,6 +249,32 @@ export class View {
 
   distance() { return this.camera.position.distanceTo(this.controls.target); }
 
+  /** still moving by hand: a drag under way, or a turn still easing out */
+  busy() { return !!this.dragging || this.turnLeft.lengthSq() > 1e-10; }
+
+  /** the camera's up as the screen shows it: perpendicular to the line of sight (lookAt's up need not be) */
+  _screenUp() {
+    const c = this.camera;
+    c.updateMatrixWorld();
+    return c.up.setFromMatrixColumn(c.matrixWorld, 1).normalize();
+  }
+
+  /** turn the view about the line of sight by `a` radians (positive: the scene turns clockwise) */
+  rollBy(a) {
+    const c = this.camera, back = _d.subVectors(c.position, this.controls.target).normalize();
+    this._screenUp().applyAxisAngle(back, a);
+  }
+
+  /** turn the camera about the target by `x` about the screen's vertical and `y` about its horizontal */
+  _turn(x, y) {
+    const c = this.camera, t = this.controls.target, up = this._screenUp();
+    const right = _v.setFromMatrixColumn(c.matrixWorld, 0).normalize();
+    _q.setFromAxisAngle(up, x).multiply(new THREE.Quaternion().setFromAxisAngle(right, y));
+    const off = _o.subVectors(c.position, t).applyQuaternion(_q);
+    c.position.copy(t).add(off);
+    up.applyQuaternion(_q);
+  }
+
   /** move the view to a new focus body; the view does not jump, it travels from where it is */
   setFocus(name, disp, opts = {}) {
     const o = disp[name], old = this.origin;
@@ -265,7 +319,7 @@ export class View {
    * `dir`, which it turns to by a rotation along the shorter arc (blending the two directions
    * instead passed through the body when they were nearly opposite)
    */
-  flyTo(dist, { dir = null, ms = 1400, cancelable = true, roll = null } = {}) {
+  flyTo(dist, { dir = null, ms = 1400, cancelable = true, upright = false } = {}) {
     const c = this.camera, t = this.controls.target;
     this.zoomLeft = 0;   // the rest of a wheel zoom would carry the camera past where it flies to
     const fromDir = c.position.clone().sub(t).normalize(), toDir = dir ? dir.clone().normalize() : null;
@@ -282,7 +336,8 @@ export class View {
     this.tween = {
       kind: 'fly', t0: performance.now(), ms, cancelable,
       fromTarget: t.clone(), fromDist: this.distance(), toDist: dist, fromDir, toDir, turn,
-      fromRoll: this.roll, toRoll: roll === null ? this.roll : roll,
+      // upright: the camera's up turned back to the world's (Z, the north of Earth's orbit) on the way
+      upTurn: upright ? new THREE.Quaternion().setFromUnitVectors(this._screenUp().clone(), new THREE.Vector3(0, 1, 0)) : null, fromUp: this.camera.up.clone(),
     };
   }
 
@@ -351,7 +406,7 @@ export class View {
       const dir = tw.turn ? tw.fromDir.clone().applyQuaternion(_q.identity().slerp(tw.turn, k)) : c.position.clone().sub(t).normalize();
       if (dir.lengthSq() < 0.5) dir.copy(tw.toDir || new THREE.Vector3(0, 0.4, 1)).normalize();
       c.position.copy(t).addScaledVector(dir, dist);
-      this.roll = tw.fromRoll + (tw.toRoll - tw.fromRoll) * k;
+      if (tw.upTurn) c.up.copy(tw.fromUp).applyQuaternion(_q.identity().slerp(tw.upTurn, k));
       if (k >= 1) this.tween = null;
     }
     const nearFocus = t.length() < focusRadius * 0.5;
@@ -359,8 +414,14 @@ export class View {
     this.controls.maxDistance = maxDist;
     this._zoomStep(dt);
     const before = this.distance();
+    // the turn by hand still to be made, a share of it each frame (OrbitControls' damping, 0.08 a frame at 60 Hz)
+    if (this.turnLeft.lengthSq() > 1e-10) {
+      const s = 1 - Math.pow(1 - this.controls.dampingFactor, dt / 16.7);
+      this._turn(this.turnLeft.x * s, this.turnLeft.y * s);
+      this.turnLeft.multiplyScalar(1 - s);
+      if (this.tween && this.tween.cancelable) this.tween = null;
+    } else this.turnLeft.set(0, 0);
     this.controls.update();
-    if (this.roll) c.rotateZ(this.roll);   // the roll on top of the upright camera (right button)
     const cd = this.distance();
     // Should the limit push the camera out during a glide (the target already near the body, the
     // camera still nearer to it than the body's size), that is not a zoom by hand, which the glide
