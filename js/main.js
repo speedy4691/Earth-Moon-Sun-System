@@ -721,7 +721,7 @@ function fmtEvent(ms, alwaysDate) {
 let evKey = '';
 function openEvents(on) {
   $('evPanel').hidden = !on;
-  for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).setAttribute('aria-expanded', on);
+  $('evBtn').setAttribute('aria-expanded', on);
   evKey = ''; hudDirty = true; hudBoxes = null; wake();
 }
 function renderEvents() {
@@ -825,7 +825,8 @@ function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth; $('viewsBox').hidden = earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('viewsBox').hidden = earth;
+  $('evBtn').title = earth ? 'Jump to rising, noon, setting or midnight of the Sun or Moon (E)' : 'Jump to an event: Moon phases, seasons, eclipses (E)';
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
   openEvents(false);
@@ -846,7 +847,7 @@ function wireSky() {
     paintSky();
   });
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
-  for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).addEventListener('click', () => openEvents($('evPanel').hidden));
+  $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
   paintAxes();
@@ -1547,6 +1548,7 @@ function wire() {
       case 'h': case 'H': hud.toggle(true); break;
       case 'v': case 'V': setView(state.view === 'space' ? 'earth' : 'space'); break;
       case 'n': case 'N': setTime(Date.now()); break;
+      case 'e': case 'E': openEvents($('evPanel').hidden); break;
       // the standard views, numbered as SolidWorks numbers them (Ctrl+1–7 there; plain digits here)
       case '1': stdView('front'); break;
       case '2': stdView('back'); break;

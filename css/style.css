@@ -208,9 +208,10 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
    and under them the steps of an hour, a day and a month (on phones the slider takes a row of its own); as wide as the information panel. In the middle of
    the bottom edge, under the body in the centre, or only as far right of it as clears the information
    panel when that is shown beside them (--ctl-left: layoutPanels in main.js) */
-.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto; grid-template-areas: "play rev speed when now" "steps steps steps steps steps"; align-items: center; gap: 8px; }
+.timectl { left: var(--ctl-left, calc(50% - 225px)); bottom: var(--gb); width: 450px; padding: 10px 12px; display: grid; grid-template-columns: auto auto 1fr auto auto auto; grid-template-areas: "play rev speed ev when now" "steps steps steps steps steps steps"; align-items: center; gap: 8px; }
 #playBtn { grid-area: play; } #revBtn { grid-area: rev; } .speed-box { grid-area: speed; }
-.when { grid-area: when; } #nowBtn { grid-area: now; }
+.when { grid-area: when; } #nowBtn { grid-area: now; } #evBtn { grid-area: ev; }
+#evBtn[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
 /* one hour, day or month back or forward: a row of its own under the rest */
 .steps { grid-area: steps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .step { display: flex; align-items: stretch; border: 1px solid var(--line); background: rgb(var(--ink-rgb) / 0.03); }
@@ -229,8 +230,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .viewbar-row { display: flex; gap: 6px; }
 .viewbar-row .seg { flex: 1; }
 .viewbar-row .btn { padding: 7px 9px; font-size: 11px; background: var(--panel); }
-.viewbar-row .evbtn[aria-expanded="true"], .viewbar-row .evbtn:hover { color: var(--accent-text); }
-#spaceRow .evbtn, #placeRow2 .btn { flex: 1; }
+#placeRow2 .btn { flex: 1; }
 /* the Space / From Earth switch, by the tabs (placed by main.js) */
 .viewseg { position: absolute; margin: 0; width: 220px; background: var(--panel-solid); }
 .viewseg button { padding: 0; }
@@ -511,10 +511,10 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
   .exp { width: 34px; }
   .exp svg { width: 9px; height: 9px; }
   /* the caption fills the middle of the first row, the slider has the second to itself */
-  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap when now" "speed speed speed speed speed" "steps steps steps steps steps"; }
+  .timectl { left: var(--gl); right: var(--gr); width: auto; padding: 8px 10px 4px; gap: 2px 8px; grid-template-areas: "play rev cap ev when now" "speed speed speed speed speed speed" "steps steps steps steps steps steps"; }
   .speed-box { display: contents; }
   .speed-cap { grid-area: cap; justify-content: flex-start; margin: 0 0 0 4px; }
-  .timectl { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+  .timectl { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; }
   #speed { grid-area: speed; }
   .round { width: 38px; height: 38px; }
   .btn.icon { padding: 9px 11px; }
@@ -563,7 +563,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
    upright and on phones on their side from 740 px (there, a row less keeps more of the short screen
    free; on smaller ones, like an iPhone SE, the slider keeps its own row) */
 @media (min-width: 700px) and (max-width: 959px) and (min-height: 481px), (max-height: 480px) and (min-width: 740px) {
-  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed when now" "steps steps steps steps steps"; }
+  .timectl { padding: 8px 10px; gap: 8px; grid-template-areas: "play rev speed ev when now" "steps steps steps steps steps steps"; }
   .speed-box { display: block; }
   .speed-cap { justify-content: space-between; margin: 0 0 3px; }
   .speed-box input[type=range] { height: 18px; }
