@@ -9,7 +9,7 @@
 // thousands of km as a Sun-centred float32 polyline would.
 
 import * as THREE from '../../vendor/three.min.js';
-import { oscElements, orbitState } from '../astro/ephemeris.js';
+import { oscElements, orbitState, A, eqjToEcl } from '../astro/ephemeris.js';
 import { BODIES } from '../data/bodies.js';
 import { toScene } from './scale.js';
 
@@ -17,6 +17,15 @@ const N = 480;
 // eccentric anomaly behind the body of each sample: dense at both ends (next to the body), sparse
 // on the far side
 const BEHIND = Float64Array.from({ length: N }, (_, i) => Math.PI * (1 - Math.cos(Math.PI * i / (N - 1))));
+
+const MARKS = [
+  { key: 'peri', text: 'Peri', title: 'Perihelion: Earth nearest the Sun' },
+  { key: 'aph', text: 'Aph', title: 'Aphelion: Earth farthest from the Sun' },
+  { key: 'mar', text: 'Mar Eq', title: 'March equinox' },
+  { key: 'jun', text: 'Jun Sol', title: 'June solstice' },
+  { key: 'sep', text: 'Sep Eq', title: 'September equinox' },
+  { key: 'dec', text: 'Dec Sol', title: 'December solstice' },
+];
 
 export class Orbits {
   constructor(scene) {
@@ -42,6 +51,28 @@ export class Orbits {
       scene.add(line);
       this.lines[def.name] = { def, line };
     }
+    // Marks on Earth's orbit: perihelion and aphelion (the drawn ellipse's own ends), and where Earth
+    // is at the equinoxes and solstices of the year shown, with short names (labels placed by
+    // main.js from `this.marks`). Ticks across the orbit, in the plane, a few % of its drawn radius.
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MARKS.length * 2 * 3), 3));
+    this.ticks = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: 0xe9d39a, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.ticks.frustumCulled = false;
+    scene.add(this.ticks);
+    this.marks = MARKS.map(m => ({ ...m, at: new THREE.Vector3(), on: false }));
+    this.seasonYear = null; this.seasonDirs = null;
+  }
+
+  // Earth's direction from the Sun (scene axes, unit) at the equinoxes and solstices of a year
+  seasons(year) {
+    if (this.seasonYear === year) return this.seasonDirs;
+    const s = A.Seasons(year), d = {};
+    for (const [k, tm] of [['mar', s.mar_equinox], ['jun', s.jun_solstice], ['sep', s.sep_equinox], ['dec', s.dec_solstice]]) {
+      const v = A.HelioVector(A.Body.Earth, tm), e = toScene(eqjToEcl([v.x, v.y, v.z]));
+      const n = Math.hypot(...e); d[k] = { dir: e.map(x => x / n), ms: tm.date.getTime() };
+    }
+    this.seasonYear = year; this.seasonDirs = d;
+    return d;
   }
 
   /**
@@ -50,6 +81,10 @@ export class Orbits {
    * @param stamp  changes whenever the display positions do (time, scale); lines are only rebuilt then
    */
   update(snap, disp, origin, visible, map, stamp) {
+    const E = this.lines.Earth;
+    this.ticks.visible = !!E && visible('Earth');
+    if (E) { const d = disp.Earth; this.ticks.position.set(d[0] - origin[0], d[1] - origin[1], d[2] - origin[2]); }
+    for (const m of this.marks) m.on = this.ticks.visible && m.ok;
     for (const name in this.lines) {
       const L = this.lines[name];
       L.line.visible = visible(name);
@@ -75,6 +110,29 @@ export class Orbits {
       }
       L.line.geometry.attributes.position.needsUpdate = true;
       L.stamp = stamp;
+      if (name === 'Earth') this.placeMarks(snap, el, P, Q, off, c, radial);
     }
+  }
+
+  // the marks on Earth's drawn ellipse: at true anomaly ν, r = a(1 − e²)/(1 + e cos ν) along
+  // cos ν P + sin ν Q, then mapped to the display as the line is
+  placeMarks(snap, el, P, Q, off, c, radial) {
+    const year = new Date(Date.UTC(2000, 0, 1, 12) + snap.tt * 86400000).getUTCFullYear();
+    const S = this.seasons(year), pos = this.ticks.geometry.attributes.position;
+    const p = el.a * (1 - el.e * el.e);
+    this.marks.forEach((m, i) => {
+      let nu;
+      if (m.key === 'peri') nu = 0;
+      else if (m.key === 'aph') nu = Math.PI;
+      else { const d = S[m.key].dir; nu = Math.atan2(d[0] * Q[0] + d[1] * Q[1] + d[2] * Q[2], d[0] * P[0] + d[1] * P[1] + d[2] * P[2]); m.ms = S[m.key].ms; }
+      const r = p / (1 + el.e * Math.cos(nu)), cn = Math.cos(nu) * r, sn = Math.sin(nu) * r;
+      const x = P[0] * cn + Q[0] * sn + off[0], y = P[1] * cn + Q[1] * sn + off[1], z = P[2] * cn + Q[2] * sn + off[2];
+      const R = Math.hypot(x, y, z), k = radial(R) / R, D = radial(R);
+      const u = [x / R, y / R, z / R], h = 0.035;
+      for (const [j, f] of [[0, 1 - h], [1, 1 + h]]) pos.setXYZ(2 * i + j, c[0] + u[0] * D * f, c[1] + u[1] * D * f, c[2] + u[2] * D * f);
+      m.at.set(c[0] + u[0] * D * (1 + 2.4 * h), c[1] + u[1] * D * (1 + 2.4 * h), c[2] + u[2] * D * (1 + 2.4 * h));   // the label, outside the orbit
+      m.ok = true;
+    });
+    pos.needsUpdate = true;
   }
 }

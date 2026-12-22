@@ -395,6 +395,8 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 /* while a finger or pen is in use (main.js), a drag that starts on a label still turns the view;
    taps on labels are picked in main.js */
 #labels.touch .lbl { pointer-events: none; }
+/* the marks on Earth's orbit (orbits.js): perihelion, aphelion, equinoxes and solstices */
+.orbit-mark { position: absolute; left: 0; top: 0; font: 500 10px/1 var(--mono); letter-spacing: 0.06em; color: #e9d39a; opacity: 0.9; white-space: nowrap; text-shadow: 0 0 3px rgb(var(--sky-rgb) / 0.9); will-change: transform; cursor: default; }
 .hover-ring { position: absolute; left: 0; top: 0; border: 1px solid var(--chart-ink); border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.15s; box-shadow: 0 0 6px rgb(var(--ink-rgb) / 0.12), inset 0 0 6px rgb(var(--ink-rgb) / 0.08); }
 .hover-ring.on { opacity: 0.55; }
 

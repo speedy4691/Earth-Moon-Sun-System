@@ -99,6 +99,33 @@ function paintInfo() {
 }
 // a clicked label chooses its body, unless a body's dot is right under the pointer (see bodyAt); a
 // label pressed from the keyboard (no pointer, detail 0) always chooses its own
+// the short names of the marks on Earth's orbit (orbits.js), placed each frame in paintMarks
+const markEls = orbits.marks.map(m => {
+  const el = document.createElement('span');
+  el.className = 'orbit-mark'; el.textContent = m.text; el.title = m.title;
+  $('labels').appendChild(el);
+  return el;
+});
+const _mv = new THREE.Vector3();
+function paintMarks(W, H) {
+  // the axis indicator, an SVG, has no offsetParent, so it is not among the HUD's boxes
+  const extra = [$('axes').getBoundingClientRect()].filter(r => r.width);
+  orbits.marks.forEach((m, i) => {
+    const el = markEls[i];
+    let on = m.on && state.view === 'space';
+    if (on) {
+      _mv.copy(m.at).add(orbits.ticks.position).project(camera);
+      on = _mv.z > -1 && _mv.z < 1 && Math.abs(_mv.x) < 1.05 && Math.abs(_mv.y) < 1.05;
+      // kept clear of the bodies and their names (a name sits above its body), and of the panels
+      const x = (_mv.x + 1) / 2 * W, y = (1 - _mv.y) / 2 * H;
+      if (on && (screenPos || []).some(s => s.onScreen && Math.abs(s.px - x) < 52 && y > s.py - s.rpx - 30 && y < s.py + s.rpx + 12)) on = false;
+      if (on && [...(hudBoxes || []), ...extra].some(b => x > b.left - 20 && x < b.right + 20 && y > b.top - 8 && y < b.bottom + 8)) on = false;
+      if (on) el.style.transform = `translate(${((_mv.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _mv.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
+      if (m.ms) el.title = m.title + ', ' + new Date(wall(m.ms)).toISOString().slice(0, 10).split('-').reverse().map((x, j) => j === 1 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+x - 1] : +x).join(' ');
+    }
+    if (el.hidden === on) el.hidden = !on;
+  });
+}
 const labels = new Labels($('labels'), BODIES, (name, e) => select(e.detail && bodyAt(e.clientX, e.clientY, true) || name, true), () => updateHover());
 
 // ---------------------------------------------------------------- display positions
@@ -631,6 +658,7 @@ function frame(now) {
     if (it.shown) { it.el.style.display = 'none'; it.shown = false; }
   }
   screenPos = labels.update(camera, W, H, labelled, cardBox ? [...hudBoxes, cardBox] : hudBoxes, state.selected);
+  paintMarks(W, H);
   updateHover();
   // the selected body's spin axis, once the body is big enough on screen for it to mean anything
   const sp = screenPos.find(p => p.name === state.selected);
