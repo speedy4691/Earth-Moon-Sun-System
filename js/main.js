@@ -35,7 +35,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, leapDays: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -125,7 +125,7 @@ function paintMarks(W, H) {
       if (on && (screenPos || []).some(s => s.onScreen && Math.abs(s.px - x) < 52 && y > s.py - s.rpx - 30 && y < s.py + s.rpx + 12)) on = false;
       if (on && [...(hudBoxes || []), ...extra].some(b => x > b.left - 20 && x < b.right + 20 && y > b.top - 8 && y < b.bottom + 8)) on = false;
       if (on) el.style.transform = `translate(${((_mv.x + 1) / 2 * W).toFixed(1)}px, ${((1 - _mv.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
-      if (m.ms) el.title = m.title + ', ' + new Date(wall(m.ms)).toISOString().slice(0, 10).split('-').reverse().map((x, j) => j === 1 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+x - 1] : +x).join(' ');
+      if (m.ms) { const c = calDate(m.ms); el.title = m.title + ', ' + c.d + ' ' + MON[c.m - 1] + ' ' + c.y; }
     }
     if (el.hidden === on) el.hidden = !on;
   });
@@ -526,12 +526,45 @@ const wall = ms => new Date(ms + placeOffsetMin(ms) * 60000);
 const unwall = x => x - placeOffsetMin(x - placeOffsetMin(x) * 60000) * 60000;
 const offsetName = m => 'UTC' + (m >= 0 ? '+' : '−') + Math.floor(Math.abs(m) / 60) + (Math.abs(m) % 60 ? ':' + String(Math.abs(m) % 60).padStart(2, '0') : '');
 
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad2 = n => String(n).padStart(2, '0');
 let monthStep = null;   // { ms: where the last step of a month led, day: the day of the month wanted }
+
+// ---- a calendar without leap days (the settings' Leap days off): every year 365 days, counted from 1
+// January (on the clock) of the year shown when leap days were turned off, so that the dates agree at first
+// and then drift against the seasons, about a quarter of a day a year: a day every four years, a month
+// in 120 years. The date picker stays on the real calendar.
+const NL_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], NL_CUM = NL_DAYS.reduce((a, d) => (a.push(a[a.length - 1] + d), a), [0]);
+let nlAnchor = null;   // { y, w }: the year, and its 1 January 00:00 on the clock (as wall time, ms)
+function nlStart() {
+  if (!nlAnchor) { const utc = clockUtc(), c = civil(wall(state.simMs), utc); nlAnchor = { y: c.y, w: fromCivil(c.y, 1, 1, 0, 0, utc) }; }
+  return nlAnchor;
+}
+// a moment as a date of that calendar: { y, m, d, tod } (tod: ms into the day on the clock)
+function nlDate(ms) {
+  const a = nlStart(), w = wall(ms).getTime() - a.w, days = Math.floor(w / DAY_MS), tod = w - days * DAY_MS;
+  const y = a.y + Math.floor(days / 365), doy = ((days % 365) + 365) % 365;
+  let m = 0; while (m < 11 && doy >= NL_CUM[m + 1]) m++;
+  return { y, m: m + 1, d: doy - NL_CUM[m] + 1, tod };
+}
+function nlMs(y, m, d, tod) { const a = nlStart(); return unwall(a.w + ((y - a.y) * 365 + NL_CUM[m - 1] + d - 1) * DAY_MS + tod); }
+const leapOff = () => !state.show.leapDays;
+// the date of a moment as the clock shows it, on whichever calendar is in use: { y, m, d }
+function calDate(ms) {
+  if (leapOff()) { const n = nlDate(ms); return { y: n.y, m: n.m, d: n.d }; }
+  const c = civil(wall(ms), clockUtc()); return { y: c.y, m: c.m, d: c.d };
+}
 function stepTime(unit, by) {
   if (unit === 'year') { unit = 'month'; by *= 12; }   // twelve months: the same day and time, 29 Feb to 28 Feb
   const from = state.simMs;
   let to;
-  if (unit === 'month') {
+  if (unit === 'month' && leapOff()) {
+    // months of the calendar without leap days: twelve of them always 365 days
+    const n = nlDate(from), k = n.y * 12 + n.m - 1 + by, y = Math.floor(k / 12), m = k - y * 12 + 1;
+    const day = monthStep && monthStep.ms === from ? monthStep.day : n.d;
+    to = nlMs(y, m, Math.min(day, NL_DAYS[m - 1]), n.tod);
+    monthStep = { ms: to, day };
+  } else if (unit === 'month') {
     const utc = clockUtc(), c = civil(wall(from), utc);
     const day = monthStep && monthStep.ms === from ? monthStep.day : c.d;
     const n = c.y * 12 + c.m - 1 + by, y = Math.floor(n / 12), m = n - y * 12 + 1;
@@ -749,11 +782,11 @@ function renderSky() {
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
 }
 // ---- events to jump to: the panel over the view bar, filled for the view shown (almanac.js)
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 const pad = n => String(n).padStart(2, '0');
 // an instant in the clock's time: the time alone if on the clock's date, else with the day (and year)
 function fmtEvent(ms, alwaysDate) {
-  const utc = clockUtc(), c = civil(wall(ms), utc), now = civil(wall(state.simMs), utc);
+  const utc = clockUtc(), c = { ...civil(wall(ms), utc), ...calDate(ms) }, now = calDate(state.simMs);
   const hm = pad(c.h) + ':' + pad(c.min), same = c.y === now.y && c.m === now.m && c.d === now.d;
   return (same && !alwaysDate ? '' : c.d + ' ' + MON[c.m - 1] + (c.y !== now.y ? ' ' + c.y : '') + ' ') + hm;
 }
@@ -883,7 +916,7 @@ function paintBodySize() {
 // the paths' labels (sky.js computePaths): hours along the day's paths, dates by the Moon's nights
 const pathEls = new Map();
 sky.labelHour = ms => { const d = wall(ms); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
-sky.labelDay = ms => { const d = wall(ms); return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]; };
+sky.labelDay = ms => { const c = calDate(ms); return c.d + ' ' + MON[c.m - 1]; };
 function paintPathLabels(put) {
   const seen = new Set();
   for (const q of sky.pathLabels) {
@@ -1262,8 +1295,9 @@ function updateHud() {
   renderEvents();
   const d = wall(state.simMs), utc = clockUtc(), place = timeMode === 'Local' && state.view === 'earth';
   timeEls.clock.textContent = fmtTime(d, utc);
-  timeEls.date.textContent = fmtDate(d, utc);
-  const julian = civil(d, utc).julian ? 'Julian calendar' : '';
+  const nl = leapOff() && nlDate(state.simMs);
+  timeEls.date.textContent = nl ? pad2(nl.d) + ' ' + MON[nl.m - 1] + ' ' + nl.y : fmtDate(d, utc);
+  const julian = nl ? 'no leap days since ' + nlStart().y : civil(d, utc).julian ? 'Julian calendar' : '';
   // Scientific shows UT (UT1), which the model takes UTC to be; the two differ by under 0.9 s
   timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? 'Local · ' + tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
   // nothing to say while inside the validated range
@@ -1576,6 +1610,7 @@ function wire() {
     // re-locking brings the camera back onto the body it drifted away from
     if (k === 'lock') { view.lock = !view.lock; if (view.lock) view.glide(); }
     else state.show[k] = !state.show[k];
+    if (k === 'leapDays') { nlAnchor = null; monthStep = null; hudDirty = true; evKey = ''; }
     if (k === 'moons') paintList();
     paintToggles();
   });
@@ -1607,9 +1642,12 @@ function wire() {
   // Shift with the year buttons: 19 years, the Metonic cycle (235 lunar months, within about 2 hours):
   // the same date with the Moon in the same phase
   for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', e => {
-    const metonic = e.shiftKey && b.dataset.step === 'year';
-    stepTime(b.dataset.step, +b.dataset.by * (metonic ? 19 : 1));
-    if (metonic) toast('19 years: 235 lunar months, the Metonic cycle');
+    // Ctrl (or Cmd): 1000 years, for the precession of the equinoxes (about 14° in that time)
+    const year = b.dataset.step === 'year', millennium = year && (e.ctrlKey || e.metaKey), metonic = year && !millennium && e.shiftKey;
+    const before = state.simMs;
+    stepTime(b.dataset.step, +b.dataset.by * (millennium ? 1000 : metonic ? 19 : 1));
+    if (state.simMs !== before && metonic) toast('19 years: 235 lunar months, the Metonic cycle');
+    if (state.simMs !== before && millennium) toast('1000 years: the equinoxes have moved about 14° along the ecliptic');
   });
   $('nowBtn').addEventListener('click', () => setTime(Date.now()));
   // the slider sets the speed only: a pause stays a pause
