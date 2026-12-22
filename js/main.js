@@ -1028,12 +1028,9 @@ function updateHover() {
 // Scientific shows the same time; its choice is kept as Scientific.
 const TIME_MODES = ['Local', 'Scientific'];
 let timeMode = 'Local';
-try { const m = localStorage.getItem('solarSystem.timeMode'); if (TIME_MODES.includes(m)) timeMode = m; else if (m === 'UTC') timeMode = 'Scientific'; } catch {}
+// (the switch between them is removed in this edition: the clock always shows local time)
 function setTimeMode(m) {
   timeMode = m;
-  try { localStorage.setItem('solarSystem.timeMode', m); } catch {}
-  $('timeMode').textContent = m;
-  $('timeDetails').hidden = m !== 'Scientific';
   // the date field is typed in the same time as the clock shows
   $('when').setAttribute('aria-label', m === 'Local' ? 'Date and time (local)' : 'Date and time (UT)');
   hudBoxes = null; hudDirty = true; wake();
@@ -1056,7 +1053,7 @@ function updateHud() {
   timeEls.date.textContent = fmtDate(d, utc);
   const julian = civil(d, utc).julian ? 'Julian calendar' : '';
   // Scientific shows UT (UT1), which the model takes UTC to be; the two differ by under 0.9 s
-  timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
+  timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? 'Local · ' + tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
   // nothing to say while inside the validated range
   timeEls.badge.hidden = state.simMs >= VALID_FROM && state.simMs < VALID_TO;
   if (timeMode === 'Scientific' && snap) {
@@ -1402,7 +1399,6 @@ function wire() {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setWhenOpen(false); when.blur(); }
   });
   window.addEventListener('pointerdown', e => { if (whenOpen && !e.target.closest('#whenForm, #whenBtn')) setWhenOpen(false); }, true);
-  $('timeMode').addEventListener('click', () => setTimeMode(TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length]));
   $('badge').addEventListener('click', () => { openSheet('guide'); $('guideAccuracy').open = true; $('guideAccuracy').scrollIntoView({ block: 'start' }); });
   $('guideBtn').addEventListener('click', () => $('guide').hidden ? openSheet('guide') : closeSheets());
   // a press outside the open sheet closes it (its own button toggles it instead)

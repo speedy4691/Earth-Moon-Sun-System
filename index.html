@@ -49,18 +49,12 @@
 
   <header class="time" data-hud>
     <div class="time-head">
-      <button type="button" class="chip mode" id="timeMode" title="Switch the clock between local time and scientific time scales">Local</button>
       <span class="kicker" id="tzLabel"></span>
       <button type="button" class="chip icon-chip" id="hideBtn" aria-label="Hide the interface"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.6 8 3.6 14.5 8 14.5 8 12 12.4 8 12.4 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.6 13.4 13.4 2.6"/></svg></button>
       <button type="button" class="chip warn" id="badge" hidden title="Outside 1800–2050 the positions are extrapolated. Click for details.">Extrapolated</button>
     </div>
     <div class="clock" id="clock">--:--:--</div>
     <div class="date-row"><span class="date" id="date">loading…</span></div>
-    <div class="time-details" id="timeDetails" hidden>
-      <span title="Terrestrial Time: the uniform time of the ephemeris">TT</span><span id="tdTT"></span>
-      <span title="TT − UT: how far Earth's rotation lags a uniform clock">ΔT</span><span id="tdDT"></span>
-      <span title="Julian Date in TT">JD (TT)</span><span id="tdJD"></span>
-    </div>
     <!-- one preset view out from the body in the centre (main.js outStep), named for where it leads;
          with nothing farther out it is invisible but keeps its place, so nothing below it moves -->
     <button type="button" class="chip out off" id="outBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 14V8.2a2.7 2.7 0 0 0-2.7-2.7H3.2M6.4 2.3 3.2 5.5l3.2 3.2"/></svg><span>Whole system</span></button>
@@ -206,8 +200,7 @@
         <li>The camera glides to a body without changing your zoom or viewing angle (it only backs off if it would end up inside the body). Flying in close keeps your viewing angle too; if you are looking at the night side, the Night sides setting can light it.</li>
         <li><b>Lock</b> (in the settings) keeps the camera travelling with the selected body. Unlock it to let the body drift away, and lock again to catch up with it. A left-button drag, the arrow keys or a two-finger drag move the view sideways; locked, the camera keeps following the body from there.</li>
         <li>The speed slider runs from real time (1×) at its left end to about five years per second at its right. Up to 60× the speed is shown as a multiple of real time, faster as simulated time per second (“5 min/s”, “2 d/s”, “1 yr/s”). <b>Play</b> and <b>Pause</b> keep the chosen speed: paused, it is shown dimmed. Running backward keeps the speed too, and marks it with a −.</li>
-        <li>The calendar takes dates in the time the clock shows (local or UT). On a phone it opens the phone’s own date picker; on a computer type or pick a date and press <b>Set</b> (or <kbd>Enter</kbd>).</li>
-        <li>The button above the clock switches between <b>Local</b> time and <b>Scientific</b>, which shows Universal Time (UT, Earth’s rotation, UT1) and adds TT (the uniform time the planets move by), ΔT = TT − UT and the Julian Date. The model takes UTC to be UT1; the two never differ by more than 0.9 s.</li>
+        <li>The calendar takes dates in the time the clock shows (your own local time in Space, the city’s in From Earth). On a phone it opens the phone’s own date picker; on a computer type or pick a date and press <b>Set</b> (or <kbd>Enter</kbd>).</li>
         <li><b>Night sides</b> (in the settings) adds a light from where you are looking, so night sides and the dark of an eclipse show their surface; the further right, the brighter. It is not real light: the shadows themselves stay exactly where they are. At <b>Real</b>, night sides are black as a camera exposed for daylight sees them; your eye, adapted to the dark, would see the Moon’s dark side faintly lit by Earth (earthshine). <b>Sun glare</b> turns off the glare around the Sun, which helps to see what lies close to it.</li>
       </ul>
     </details>

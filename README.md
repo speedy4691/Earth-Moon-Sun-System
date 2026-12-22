@@ -25,6 +25,7 @@ made or endorsed by the original author.
   on the 3D Earth for the place, the planets in that sky, and 15° celestial and horizon grids
   (`js/scene/sky.js`). The settings list changes with the view.
 - Events to jump to (`js/astro/almanac.js`): in the sky from a city, the next (or, with time running backward, the last) sunrise, solar noon, sunset and solar midnight, and the same for the Moon; in space, the last and next Moon phases, lunar perigee and apogee, equinoxes, solstices, and Earth's perihelion and aphelion. The Sun, Moon and planets in the sky view are lifted by atmospheric refraction.
+- The clock always shows local time: the switch to Scientific (UT, TT, ΔT, Julian Date) is removed.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.
