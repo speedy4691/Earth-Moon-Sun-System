@@ -16,15 +16,15 @@ import { SUN_INTENSITY } from './scene/shaders.js';
 import { InfoPanel } from './ui/info.js';
 import { InfoCard, TAIL } from './ui/card.js';
 import { HudVisibility, onTap } from './ui/hud.js';
-import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil, fmtRate, yearText } from './ui/format.js';
+import { fmtDate, fmtTime, tzName, localInput, parseLocalInput, civil, fromCivil, fmtRate, yearText, setCalendar } from './ui/format.js';
 
 const $ = id => document.getElementById(id);
 const DAY_MS = 86400000;
-// 1 Jan 6030 BC in the Julian calendar (astronomical year −6029) to 31 Dec AD 6030: long enough to follow
+// 1 Jan 6030 BC (astronomical year −6029) to 31 Dec AD 6030, Gregorian: long enough to follow
 // the precession of the equinoxes for nearly half its 26,000-year round. Far from today the positions
 // stay good to a degree or so, but Earth's rotation (ΔT, extrapolated) is uncertain by hours, so times of
 // day, and where on Earth an eclipse falls, are not to be trusted there.
-const MIN_MS = fromCivil(-6029, 1, 1, 0, 0, true), MAX_MS = (() => { const d = new Date(0); d.setUTCFullYear(6030, 11, 31); d.setUTCHours(23, 59); return d.getTime(); })();
+const MIN_MS = (() => { const d = new Date(0); d.setUTCFullYear(-6029, 0, 1); return d.getTime(); })(), MAX_MS = (() => { const d = new Date(0); d.setUTCFullYear(6030, 11, 31); d.setUTCHours(23, 59); return d.getTime(); })();
 const RANGE_MSG = 'The model covers 6030 BC to AD 6030.';
 const VALID_FROM = Date.UTC(1800, 0, 1), VALID_TO = Date.UTC(2051, 0, 1);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,7 +39,8 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, leapDays: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  calendar: 'greg',
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -541,19 +542,29 @@ let monthStep = null;   // { ms: where the last step of a month led, day: the da
 // in 120 years. The date picker stays on the real calendar.
 const NL_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], NL_CUM = NL_DAYS.reduce((a, d) => (a.push(a[a.length - 1] + d), a), [0]);
 let nlAnchor = null;   // { y, w }: the year, and its 1 January 00:00 on the clock (as wall time, ms)
+// clock time as ms (wall() is UT in Space, where the clock shows the browser's own time zone)
+const clk = ms => clockUtc() ? wall(ms).getTime() : ms - new Date(ms).getTimezoneOffset() * 60000;
+const unclk = x => clockUtc() ? unwall(x) : x + new Date(x + new Date(x).getTimezoneOffset() * 60000).getTimezoneOffset() * 60000;
 function nlStart() {
-  if (!nlAnchor) { const utc = clockUtc(), c = civil(wall(state.simMs), utc); nlAnchor = { y: c.y, w: fromCivil(c.y, 1, 1, 0, 0, utc) }; }
+  if (!nlAnchor) { const c = civil(new Date(clk(state.simMs)), true); nlAnchor = { y: c.y, w: fromCivil(c.y, 1, 1, 0, 0, true) }; }
   return nlAnchor;
 }
 // a moment as a date of that calendar: { y, m, d, tod } (tod: ms into the day on the clock)
 function nlDate(ms) {
-  const a = nlStart(), w = wall(ms).getTime() - a.w, days = Math.floor(w / DAY_MS), tod = w - days * DAY_MS;
+  const a = nlStart(), w = clk(ms) - a.w, days = Math.floor(w / DAY_MS), tod = w - days * DAY_MS;
   const y = a.y + Math.floor(days / 365), doy = ((days % 365) + 365) % 365;
   let m = 0; while (m < 11 && doy >= NL_CUM[m + 1]) m++;
   return { y, m: m + 1, d: doy - NL_CUM[m] + 1, tod };
 }
-function nlMs(y, m, d, tod) { const a = nlStart(); return unwall(a.w + ((y - a.y) * 365 + NL_CUM[m - 1] + d - 1) * DAY_MS + tod); }
-const leapOff = () => !state.show.leapDays;
+function nlMs(y, m, d, tod) { const a = nlStart(); return unclk(a.w + ((y - a.y) * 365 + NL_CUM[m - 1] + d - 1) * DAY_MS + tod); }
+const leapOff = () => state.calendar === 'none';
+// the calendar the clock uses (settings): 'greg', 'hist' (Julian before 1582), 'jul', or 'none' (no leap days)
+const CALENDARS = ['greg', 'hist', 'jul', 'none'], REFORM_MS = Date.UTC(1582, 9, 15);
+function setCal(c) {
+  // the no-leap calendar counts from the year shown on the real (Gregorian) calendar
+  state.calendar = c; setCalendar(c === 'none' ? 'greg' : c);
+  nlAnchor = null; monthStep = null; hudDirty = true; evKey = ''; wake();
+}
 // the date of a moment as the clock shows it, on whichever calendar is in use: { y, m, d }
 function calDate(ms) {
   if (leapOff()) { const n = nlDate(ms); return { y: n.y, m: n.m, d: n.d }; }
@@ -1302,7 +1313,7 @@ function updateHud() {
   timeEls.clock.textContent = fmtTime(d, utc);
   const nl = leapOff() && nlDate(state.simMs);
   timeEls.date.textContent = nl ? pad2(nl.d) + ' ' + MON[nl.m - 1] + ' ' + yearText(nl.y) : fmtDate(d, utc);
-  const julian = nl ? 'no leap days since ' + yearText(nlStart().y) : civil(d, utc).julian ? 'Julian calendar' : '';
+  const julian = nl ? 'no leap days since ' + yearText(nlStart().y) : civil(d, utc).julian ? 'Julian calendar' : state.simMs < REFORM_MS ? 'Gregorian calendar' : '';
   // Scientific shows UT (UT1), which the model takes UTC to be; the two differ by under 0.9 s
   timeEls.tz.textContent = [place ? sky.place + ' · ' + offsetName(placeOffsetMin(state.simMs)) : timeMode === 'Local' ? 'Local · ' + tzName(d) : 'UT', julian].filter(Boolean).join(' · ');
   // nothing to say while inside the validated range
@@ -1538,6 +1549,7 @@ function paintToggles() {
     b.setAttribute('aria-checked', on);
   }
   for (const b of document.querySelectorAll('[data-info]')) b.setAttribute('aria-checked', b.dataset.info === state.info);
+  for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-checked', b.dataset.cal === state.calendar);
   paintInfo();
   saveSettings();
 }
@@ -1548,7 +1560,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1561,6 +1573,7 @@ function restoreSettings() {
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
+      if (CALENDARS.includes(v.calendar)) setCal(v.calendar);
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
@@ -1615,11 +1628,11 @@ function wire() {
     // re-locking brings the camera back onto the body it drifted away from
     if (k === 'lock') { view.lock = !view.lock; if (view.lock) view.glide(); }
     else state.show[k] = !state.show[k];
-    if (k === 'leapDays') { nlAnchor = null; monthStep = null; hudDirty = true; evKey = ''; }
     if (k === 'moons') paintList();
     paintToggles();
   });
   // Body info: a change starts afresh, the panel folded (or not shown)
+  for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { setCal(b.dataset.cal); paintToggles(); });
   for (const b of document.querySelectorAll('[data-info]')) b.addEventListener('click', () => {
     state.info = b.dataset.info; dataOpen = false; info.setMin(true);
     paintToggles();

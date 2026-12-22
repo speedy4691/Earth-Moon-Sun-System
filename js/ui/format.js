@@ -5,17 +5,26 @@ export const pad = (n, w = 2) => String(Math.trunc(n)).padStart(w, '0');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const LIGHT_S_PER_KM = 1 / 299792.458;
 
-// Calendar. JavaScript dates are proleptic Gregorian, but before the Gregorian reform (Friday
-// 15 October 1582 followed Thursday 4 October) historical records, and NASA's eclipse canon, use the
-// Julian calendar. Dates before the reform are therefore shown, and typed, in the Julian calendar.
+// Calendar, chosen in the settings:
+//   'greg'  Gregorian for every date, also before it existed (proleptic): leap day every 4th year, except
+//           3 in 400 (1700, 1800, 1900 but not 2000). Keeps the seasons on the same dates for thousands of years.
+//   'hist'  as historians date things: Julian before the reform (Thursday 4 October 1582 was followed by
+//           Friday 15 October), Gregorian after. NASA's eclipse canon uses it.
+//   'jul'   Julian for every date: a leap day every 4th year, no exceptions, so it gains a day on the
+//           seasons every 128 years (already 13 days behind the Gregorian calendar in 2026).
+// (The fourth choice, no leap days at all, is a counted calendar kept in main.js.)
 const DAY = 86400000, JD_UNIX = 2440587.5, JD_REFORM = 2299160.5;   // JD of 1582-10-15 00:00
 const mod = (a, n) => ((a % n) + n) % n;
+let calMode = 'greg';
+export const setCalendar = m => { calMode = m; };
+const julianJd = jd => calMode === 'jul' || (calMode === 'hist' && jd < JD_REFORM);
+const julianYmd = (y, m, d) => calMode === 'jul' || (calMode === 'hist' && (y < 1582 || (y === 1582 && (m < 10 || (m === 10 && d < 15)))));
 
 /** calendar fields of an instant, in UT or in the browser's local time */
 export function civil(d, utc = false) {
   const ms = d.getTime() - (utc ? 0 : d.getTimezoneOffset() * 60000);
   const tod = mod(ms, DAY), jd = Math.floor(ms / DAY) + JD_UNIX + 0.5;   // JD at noon of that day
-  let y, m, day, julian = jd < JD_REFORM;
+  let y, m, day, julian = julianJd(jd);
   if (julian) {
     // Julian calendar from the JD (Meeus, Astronomical Algorithms, ch. 7)
     const B = jd + 1524, C = Math.floor((B - 122.1) / 365.25), D = Math.floor(365.25 * C), E = Math.floor((B - D) / 30.6001);
@@ -26,10 +35,10 @@ export function civil(d, utc = false) {
   return { y, m, d: day, h: Math.floor(tod / 3600000), min: Math.floor(tod / 60000) % 60, s: Math.floor(tod / 1000) % 60, julian };
 }
 
-/** instant (ms) for calendar fields in local time (or UT); Julian calendar before 15 Oct 1582 */
+/** instant (ms) for calendar fields in local time (or UT), in the chosen calendar */
 export function fromCivil(y, m, day, h, min, utc = false) {
   let localMs;
-  if (y < 1582 || (y === 1582 && (m < 10 || (m === 10 && day < 15)))) {
+  if (julianYmd(y, m, day)) {
     const yy = m > 2 ? y : y - 1, mm = m > 2 ? m : m + 12;
     const jd = Math.floor(365.25 * (yy + 4716)) + Math.floor(30.6001 * (mm + 1)) + day - 1524.5;
     localMs = (jd - JD_UNIX) * DAY;
