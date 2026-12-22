@@ -196,6 +196,28 @@ export class SkyView {
     this.eclFrame = new THREE.Group(); this.eclFrame.matrixAutoUpdate = false;
     grid([circle(0), ...range(0, 345, 15).map(a => { const h = a % 90 ? 0.8 : 1.6; return [sph(a, -h), sph(a, h)]; })], 0xf2a65a, 0.85, this.eclFrame);
     this.scene.add(this.eqFrame, this.altFrame, this.eclFrame);
+
+    // Paths (computePaths): the Sun's and the Moon's paths across the sky through the day, with a dot
+    // at each hour; the analemma, the Sun at this clock time every day for a year; and the Moon at this
+    // clock time on each of the next four weeks. Below the horizon they are hidden by the ground.
+    const line = (color, n) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
+      l.frustumCulled = false; l.visible = false; this.scene.add(l); return l;
+    };
+    const dots = (color, n, size) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
+      pts.frustumCulled = false; pts.visible = false; this.scene.add(pts); return pts;
+    };
+    this.paths = {
+      sunPath: line(0xf2c75c, 146), sunHours: dots(0xf2c75c, 25, 5),
+      moonPath: line(0xc9cdd6, 152), moonHours: dots(0xc9cdd6, 27, 5),
+      analemma: dots(0xf2c75c, 366, 3.5), moonNights: dots(0xe4e7ee, 30, 6),
+    };
+    this.pathLabels = [];       // { key, text, dir, kind } for main.js to place
+    this.pathKeys = {}; this.pathAt = 0;
+    this.labelHour = ms => ''; this.labelDay = ms => '';   // set by main.js: the place's clock time, its date
     this.show = { planets: true, eqGrid: true, altGrid: false, ecliptic: true };
 
     this.planetInfo = PLANETS.map(([name]) => ({ name, dir: new THREE.Vector3(), alt: 0, mag: 0 }));
@@ -235,6 +257,60 @@ export class SkyView {
   }
 
   /** work out the local frame and where the Sun and the Moon are, for instant `ms` */
+  // Positions (altitude, azimuth) of the Sun or the Moon from the place at many instants: kept as such,
+  // and made directions in the scene each frame (the ground turns in the scene as time goes on)
+  pathDirs(body, times) {
+    const p = PLACES[this.place], o = new A.Observer(p.lat, p.lon, 0), refr = this.refraction === false ? undefined : 'normal';
+    return times.map(ms => { const t = A.MakeTime(new Date(ms)), e = A.Equator(body, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, refr); return { ms, alt: h.altitude, az: h.azimuth }; });
+  }
+  setPoints(obj, list) {
+    const pos = obj.geometry.attributes.position;
+    list.forEach((q, i) => { const v = this.dir(q.alt, q.az); pos.setXYZ(i, v.x * D * 0.99, v.y * D * 0.99, v.z * D * 0.99); });
+    obj.geometry.setDrawRange(0, list.length); pos.needsUpdate = true;
+  }
+  /** the paths for instant `ms`: worked out again only when what they depend on has changed */
+  computePaths(ms) {
+    const s = this.show, P = this.paths, H = 3600000, DAY = 86400000;
+    for (const k in P) P[k].visible = false;
+    const p = PLACES[this.place], key0 = this.place + '|' + (this.refraction !== false);
+    // the day: from local midnight by the Sun (longitude), a day long; hours on the clock's hours
+    const d0 = (Math.floor(ms / DAY + p.lon / 360) - p.lon / 360) * DAY;
+    if (s.sunPath || s.moonPath) {
+      const key = key0 + '|' + d0;
+      if (this.pathKeys.day !== key) {
+        this.pathKeys.day = key;
+        const step = (from, n, dt) => Array.from({ length: n }, (_, i) => from + i * dt);
+        // hours: whole hours of the place's clock (its offset from UT is whole or half hours)
+        const h0 = Math.ceil(d0 / (H / 2)) * (H / 2), hours = step(h0, 50, H / 2).filter(t => this.labelHour(t).endsWith(':00')).slice(0, 24);
+        this.day = {
+          sun: this.pathDirs(A.Body.Sun, step(d0, 146, 10 * 60000)), sunH: this.pathDirs(A.Body.Sun, hours),
+          moon: this.pathDirs(A.Body.Moon, step(d0, 152, 10 * 60000)), moonH: this.pathDirs(A.Body.Moon, hours),
+        };
+      }
+      if (s.sunPath) { this.setPoints(P.sunPath, this.day.sun); this.setPoints(P.sunHours, this.day.sunH); P.sunPath.visible = P.sunHours.visible = true; }
+      if (s.moonPath) { this.setPoints(P.moonPath, this.day.moon); this.setPoints(P.moonHours, this.day.moonH); P.moonPath.visible = P.moonHours.visible = true; }
+    }
+    // the analemma and the Moon's nights: at this time of day; while time runs, at most four times a second
+    if (s.analemma || s.moonNights) {
+      const key = key0 + '|' + Math.round(ms / 300000), now = performance.now();
+      if (this.pathKeys.year !== key && (now - this.pathAt > 250 || !this.year)) {
+        this.pathKeys.year = key; this.pathAt = now;
+        this.year = {
+          sun: this.pathDirs(A.Body.Sun, Array.from({ length: 366 }, (_, i) => ms + (i - 183) * DAY)),
+          moon: this.pathDirs(A.Body.Moon, Array.from({ length: 28 }, (_, i) => ms + i * DAY)),   // four weeks: a 30th day would land back on the first
+        };
+      }
+      if (s.analemma) { this.setPoints(P.analemma, this.year.sun); P.analemma.visible = true; }
+      if (s.moonNights) { this.setPoints(P.moonNights, this.year.moon); P.moonNights.visible = true; }
+    }
+    // their labels: the hours along the day's paths, the dates by the Moon's nights
+    const L = [];
+    if (s.sunPath && this.day) this.day.sunH.forEach(q => L.push({ key: 'sh' + q.ms, kind: 'sun', text: this.labelHour(q.ms), dir: this.dir(q.alt, q.az), alt: q.alt }));
+    if (s.moonPath && this.day) this.day.moonH.forEach(q => L.push({ key: 'mh' + q.ms, kind: 'moon', text: this.labelHour(q.ms), dir: this.dir(q.alt, q.az), alt: q.alt }));
+    if (s.moonNights && this.year) this.year.moon.forEach((q, i) => L.push({ key: 'mn' + i, kind: 'moon', text: i ? this.labelDay(q.ms) : 'today', dir: this.dir(q.alt, q.az), alt: q.alt }));
+    this.pathLabels = L;
+  }
+
   update(ms, moonQuat) {
     const p = PLACES[this.place], t = A.MakeTime(new Date(ms)), o = new A.Observer(p.lat, p.lon, 0);
     const R = A.Rotation_HOR_EQJ(t, o), axis = (x, y, z) => sceneOf(A.RotateVector(R, new A.Vector(x, y, z, t)));

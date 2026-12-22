@@ -31,6 +31,7 @@ made or endorsed by the original author.
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee and apogee (`js/scene/orbits.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
+- In the view from Earth: the Sun's and the Moon's paths for the day (hours marked), the analemma, and the Moon at the same time over four weeks; solar eclipses drawn with true sizes and a darkening sky.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.

@@ -314,6 +314,9 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sky-view:active { cursor: grabbing; }
 .sky-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 15px/1 var(--serif); letter-spacing: 0.14em; color: rgb(var(--ink-rgb) / 0.9); text-shadow: 0 1px 4px #000; }
 .sky-lbl.minor { font-size: 11px; color: rgb(var(--ink-rgb) / 0.6); }
+/* the paths' labels (main.js paintPathLabels) */
+.path-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 10px/1 var(--mono); letter-spacing: 0.04em; white-space: nowrap; text-shadow: 0 1px 3px #000; will-change: transform; }
+.path-lbl.sun { color: rgb(242 199 92 / 0.95); } .path-lbl.moon { color: rgb(214 218 228 / 0.9); }
 /* star names (main.js paintStarNames): beside each star, the brightest a little larger */
 .star-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: italic 400 11px/1 var(--serif); letter-spacing: 0.02em; color: rgb(214 226 245 / 0.82); text-shadow: 0 1px 3px #000; white-space: nowrap; will-change: transform; }
 .star-lbl.bright { font-size: 12.5px; color: rgb(232 240 252 / 0.95); }

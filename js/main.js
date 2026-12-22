@@ -35,7 +35,7 @@ const state = {
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -719,6 +719,8 @@ function renderSky() {
   sky.frame = { hor: clamp(2 * (bottom - 64) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
   sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid, ecliptic: state.show.ecliptic };
   sky.refraction = state.show.refraction;
+  Object.assign(sky.show, { sunPath: state.show.sunPath, moonPath: state.show.moonPath, analemma: state.show.analemma, moonNights: state.show.moonNights });
+  sky.computePaths(state.simMs);
   sky.render(renderer, stars, r, cr.height);
   renderer.setViewport(0, 0, cr.width, cr.height);
   const put = (el, v, dy = 0) => {
@@ -741,6 +743,7 @@ function renderSky() {
     el.style.opacity = Math.min(1, p.seen * 1.4);
   }
   paintStarNames(r);
+  paintPathLabels(put);
   // clicked, the Moon's label also gives its phase and how much of it is lit
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
@@ -876,6 +879,21 @@ function paintBodySize() {
   const x = state.bodySize;
   sky.size = x; $('bodySize').value = x;
   $('bodySizeReal').classList.toggle('on', x === 0); $('bodySizeBig').classList.toggle('on', x === 1);
+}
+// the paths' labels (sky.js computePaths): hours along the day's paths, dates by the Moon's nights
+const pathEls = new Map();
+sky.labelHour = ms => { const d = wall(ms); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+sky.labelDay = ms => { const d = wall(ms); return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]; };
+function paintPathLabels(put) {
+  const seen = new Set();
+  for (const q of sky.pathLabels) {
+    seen.add(q.key);
+    let el = pathEls.get(q.key);
+    if (!el) { el = document.createElement('span'); el.className = 'path-lbl ' + q.kind; $('pathLbls').append(el); pathEls.set(q.key, el); }
+    if (el.textContent !== q.text) el.textContent = q.text;
+    put(el, q.alt > -0.5 ? q.dir : null, -11);
+  }
+  for (const [k, el] of pathEls) if (!seen.has(k)) { el.remove(); pathEls.delete(k); }
 }
 function paintMoonDark() {
   const x = state.moonDark;
