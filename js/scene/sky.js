@@ -45,7 +45,8 @@ export class SkyView {
     this.scene = new THREE.Scene();
     this.zen = new THREE.Vector3(0, 1, 0); this.north = new THREE.Vector3(1, 0, 0); this.west = new THREE.Vector3(0, 0, 1);
     this.sunDir = new THREE.Vector3(1, 0, 0); this.moonDir = new THREE.Vector3(1, 0, 0);
-    this.sunAlt = 0; this.moonAlt = 0; this.moonAz = 0;
+    this.sunAlt = 0; this.moonAlt = 0; this.moonAz = 0; this.sunAz = 0;
+    this.follow = 'Moon';   // the body the view turns with while az is null (Follow Moon / Follow Sun)
 
     // sky (pass 0, behind the stars) and ground (pass 1, over everything below the horizon)
     this.quadU = { uM: { value: new THREE.Matrix4() }, uZen: { value: this.zen }, uSun: { value: this.sunDir }, uDay: { value: 0 }, uTwi: { value: 0 }, uPass: { value: 0 } };
@@ -166,14 +167,14 @@ export class SkyView {
     this.pin.add(this.pinHead, this.pinStem, this.pinFace);
   }
 
-  get facing() { return this.az ?? this.moonAz; }
+  get facing() { return this.az ?? (this.follow === 'Sun' ? this.sunAz : this.moonAz); }
 
   // How high the view's centre is while following the Moon: low enough that the horizon is in the
   // upper two thirds of the screen, clear of the controls at the bottom, unless the Moon is so high
   // that it would then be off the top; then the Moon stays a little above the centre.
   // frame.hor: where the horizon may come lowest, frame.top: where the Moon may come highest, both as
   // fractions of the half-height from the centre (set from the panels in main.js)
-  followAlt() { return this.frameAlt(this.moonAlt); }
+  followAlt() { return this.frameAlt(this.follow === 'Sun' ? this.sunAlt : this.moonAlt); }
   /** the same, for something at altitude `alt` */
   frameAlt(alt) {
     const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 };
@@ -194,7 +195,7 @@ export class SkyView {
       const az = (Math.atan2(-v.dot(this.west), v.dot(this.north)) / RAD + 360) % 360;
       return [alt, az];
     };
-    [this.sunAlt] = hor(this.sunDir);
+    [this.sunAlt, this.sunAz] = hor(this.sunDir);
     [this.moonAlt, this.moonAz] = hor(this.moonDir);
     this.phase = A.MoonPhase(t);
     this.lit = A.Illumination(A.Body.Moon, t).phase_fraction;

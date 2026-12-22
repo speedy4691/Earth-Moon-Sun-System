@@ -7,7 +7,7 @@ import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName, MOON_DEG } from './scene/sky.js';
-import { placeEvents, placeHorizon, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
+import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -782,8 +782,7 @@ function jumpToEvent(ms, body) {
   setTime(ms, { pause: true });
   openEvents(false);   // out of the way of what it jumped to
   if (state.view === 'earth') {
-    if (body === 'Moon') { sky.az = null; }
-    else { const h = placeHorizon(PLACES[sky.place], body, ms, state.show.refraction); sky.az = h.az; sky.alt = sky.frameAlt(h.alt); }
+    sky.follow = body; sky.az = null;   // turn to it and follow it (Follow Moon / Follow Sun)
     paintSky();
   }
 }
@@ -875,7 +874,8 @@ function paintSky() {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-checked', b.dataset.view === state.view);
   for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-checked', b.dataset.place === sky.place);
   $('placeName').textContent = sky.place;
-  $('skyFollow').setAttribute('aria-pressed', sky.az === null);
+  $('skyFollow').setAttribute('aria-pressed', sky.az === null && sky.follow === 'Moon');
+  $('skyFollowSun').setAttribute('aria-pressed', sky.az === null && sky.follow === 'Sun');
   skyNoteAt = 0; hudBoxes = null; wake();
 }
 function wireSky() {
@@ -890,7 +890,8 @@ function wireSky() {
   $('placeBtn').addEventListener('click', () => placeMenu($('placeMenu').hidden));
   // a click elsewhere closes the list
   document.addEventListener('pointerdown', e => { if (!$('placeMenu').hidden && !e.target.closest('.place-pick')) placeMenu(false); }, true);
-  $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
+  $('skyFollow').addEventListener('click', () => { sky.follow = 'Moon'; sky.az = null; sky.alt = 20; paintSky(); });
+  $('skyFollowSun').addEventListener('click', () => { sky.follow = 'Sun'; sky.az = null; sky.alt = 20; paintSky(); });
   $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
