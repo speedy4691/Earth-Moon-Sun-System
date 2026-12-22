@@ -542,7 +542,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = (now - last) / 1000, dt = Math.min(0.1, elapsed);
   last = now;
-  const active = state.playing || view.tween || view.zoomLeft || scaleAnim || nightAnim || now < wakeUntil || shift.x !== shiftTo.x || shift.y !== shiftTo.y || sway.moving;
+  const active = state.playing || view.tween || view.rolling || view.zoomLeft || scaleAnim || nightAnim || now < wakeUntil || shift.x !== shiftTo.x || shift.y !== shiftTo.y || sway.moving;
   if (!active) {
     if (hudDirty) { lastHud = now; hudDirty = false; updateHud(); }
     return;
@@ -570,7 +570,6 @@ function frame(now) {
     if (k >= 1) nightAnim = null;
   }
   computeDisplay();
-  followFrame();
   view.update(disp, drawnExtent(view.focus), maxDistance());
   if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
   paintOut();
@@ -759,44 +758,10 @@ function jumpToEvent(ms, body) {
   }
 }
 
-// ---- standard views and the frame they are taken in. The XY plane is the plane of Earth's orbit (the
-// ecliptic of J2000, the scene's horizontal), Z its north (the scene's up). In the Stars frame X points
-// to the March equinox; in the Sun frame X points from Earth to the Sun, and the camera turns with it
-// as time runs, so the Sun stays on the same side of the screen while the Moon goes round.
+// ---- standard views. The XY plane is the plane of Earth's orbit (the ecliptic of J2000, the scene's
+// horizontal), Z its north (the scene's up), X toward the March equinox: axes fixed to the stars.
 const UP = new THREE.Vector3(0, 1, 0);
-let frameName = 'stars', lastSunAz = null;
-try { if (localStorage.getItem('solarSystem.frame') === 'sun') frameName = 'sun'; } catch {}
-function frameAxes() {
-  const X = new THREE.Vector3(1, 0, 0);
-  if (frameName === 'sun' && snap) { const e = toScene(snap.bodies.Earth.pos); X.set(-e[0], 0, -e[2]).normalize(); }
-  return { X, Y: new THREE.Vector3().crossVectors(UP, X), Z: UP.clone() };
-}
-const sunAz = () => { const { X } = frameAxes(); return Math.atan2(-X.z, X.x); };
-// in the Sun frame, turn the camera (and a flight under way) about the focus as the frame turns
-function followFrame() {
-  if (frameName !== 'sun' || !snap) { lastSunAz = null; return; }
-  const a = sunAz();
-  if (lastSunAz !== null) {
-    let d = a - lastSunAz; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    if (d) {
-      const q = new THREE.Quaternion().setFromAxisAngle(UP, d);
-      camera.position.applyQuaternion(q); view.controls.target.applyQuaternion(q);
-      const tw = view.tween;
-      if (tw && tw.kind === 'fly') {
-        tw.fromDir.applyQuaternion(q); tw.fromTarget.applyQuaternion(q);
-        if (tw.toDir) tw.toDir.applyQuaternion(q);
-        if (tw.turn) tw.turn.premultiply(q).multiply(q.clone().invert());
-      }
-    }
-  }
-  lastSunAz = a;
-}
-function setFrame(f) {
-  frameName = f; lastSunAz = null;
-  try { localStorage.setItem('solarSystem.frame', f); } catch {}
-  for (const b of document.querySelectorAll('[data-frame]')) b.setAttribute('aria-checked', b.dataset.frame === f);
-  paintAxes(); wake();
-}
+const frameAxes = () => ({ X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 0, -1), Z: UP.clone() });
 // the direction the camera looks from, for each view; top and bottom lean a hair toward −Y so that
 // X is to the right with the camera's up kept to Z
 const STD = {
@@ -828,7 +793,7 @@ function setOrtho(on) {
 }
 function stdView(k) {
   if (state.view !== 'space') return;
-  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100 });
+  view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, roll: 0 });
   wake();
 }
 // the axis indicator: each axis as the camera sees it, the nearer ones drawn over the farther
@@ -838,7 +803,7 @@ function paintAxes() {
   if (state.view !== 'space') { svg.style.display = 'none'; return; }
   svg.style.display = '';
   const A = frameAxes(), inv = camera.quaternion.clone().invert();
-  const lbl = { X: frameName === 'sun' ? 'X · Sun' : 'X · equinox', Y: 'Y', Z: 'Z · north' };
+  const lbl = { X: 'X · equinox', Y: 'Y', Z: 'Z · north' };
   const ax = ['X', 'Y', 'Z'].map(k => { const v = A[k].clone().applyQuaternion(inv); return { k, x: v.x * 30, y: -v.y * 30, z: v.z }; }).sort((a, b) => a.z - b.z);
   // an axis pointing at the viewer (or away) is a dot (or a ring), its name beside it, out of the way
   let side = 0;
@@ -853,14 +818,14 @@ function paintAxes() {
     const anchor = ux > 0.35 ? 'start' : ux < -0.35 ? 'end' : 'middle';
     return `<g opacity="${o}"><line x1="0" y1="0" x2="${a.x.toFixed(1)}" y2="${a.y.toFixed(1)}" stroke="${c}"/>` +
       `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${c}" text-anchor="${anchor}">${lbl[a.k]}</text></g>`;
-  }).join('') + `<text class="cap" x="0" y="46">${frameName === 'sun' ? 'Sun frame' : 'Stars frame'}</text>`;
+  }).join('');
 }
 
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth; $('viewsRow').hidden = earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth; $('viewsBox').hidden = earth;
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
   openEvents(false);
@@ -882,10 +847,10 @@ function wireSky() {
   });
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
   for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).addEventListener('click', () => openEvents($('evPanel').hidden));
-  for (const b of document.querySelectorAll('[data-frame]')) b.addEventListener('click', () => setFrame(b.dataset.frame));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
-  setFrame(frameName);
+  paintAxes();
+  $('viewsBtn').addEventListener('click', () => { const open = $('viewsList').hidden; $('viewsList').hidden = !open; $('viewsBtn').setAttribute('aria-expanded', open); });
   $('evPanel').addEventListener('click', e => {
     const b = e.target.closest('button[data-ms]');
     if (b && b.dataset.ms) jumpToEvent(+b.dataset.ms, b.dataset.body);

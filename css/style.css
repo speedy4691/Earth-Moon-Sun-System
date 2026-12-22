@@ -229,19 +229,31 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .viewbar-row .btn { padding: 7px 9px; font-size: 11px; background: var(--panel); }
 .viewbar-row .evbtn[aria-expanded="true"], .viewbar-row .evbtn:hover { color: var(--accent-text); }
 #spaceRow .evbtn, #placeRow2 .btn { flex: 1; }
-#spaceRow #frameSeg { flex: 0 0 9.5em; }
 /* the Space / From Earth switch, by the tabs (placed by main.js) */
 .viewseg { position: absolute; margin: 0; width: 220px; background: var(--panel-solid); }
 .viewseg button { padding: 0; }
-.seg.views button.ortho { border-left: 1px solid var(--line-strong); }
-.seg.views button.ortho[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
-.seg.views button { letter-spacing: 0.08em; }
+.views-box { position: absolute; left: 24px; bottom: 176px; width: 150px; display: flex; flex-direction: column-reverse; gap: 4px; }
+.views-btn { width: 100%; padding: 8px 10px; font-size: 11px; background: var(--panel); text-align: left; }
+.views-btn::after { content: '▴'; float: right; color: var(--text-3); }
+.views-btn[aria-expanded="true"]::after { content: '▾'; }
+.views-list { display: flex; flex-direction: column; background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 3px 0; }
+.views-list button { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 10px; border: 0; background: none; color: var(--text); font: 400 14px/1.2 var(--serif); text-align: left; cursor: pointer; }
+.views-list button kbd { font: 400 12px/1 var(--serif); color: var(--text-3); }
+.views-list button kbd::before { content: '('; } .views-list button kbd::after { content: ')'; }
+.views-list button:hover, .views-list button:focus-visible { background: var(--accent-soft); }
+.views-list button.ortho { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 8px; }
+.views-list button.ortho[aria-pressed="true"] { color: var(--accent-text); }
+.views-list button.ortho[aria-pressed="true"] span::after { content: ' ✓'; }
 /* the axis indicator: bottom left, or on phones under the settings tabs */
 .axes { position: absolute; left: 24px; bottom: 18px; width: 150px; height: 150px; pointer-events: none; overflow: visible; }
 .axes line { stroke-width: 1.6; stroke-linecap: round; }
 .axes text { font: 500 7.5px/1 var(--mono); letter-spacing: 0.04em; dominant-baseline: middle; text-anchor: middle; }
 .axes .cap { font: 500 7px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; fill: var(--text-3); text-anchor: middle; }
-@media (max-width: 700px) { .axes { left: 30px; bottom: auto; top: 140px; width: 120px; height: 120px; } }
+@media (max-width: 700px) {
+  .axes { left: 30px; bottom: auto; top: 186px; width: 120px; height: 120px; }
+  .views-box { left: 12px; bottom: auto; top: 146px; width: 140px; flex-direction: column; z-index: 2; }
+  .views-btn::after { content: '▾'; } .views-btn[aria-expanded="true"]::after { content: '▴'; }
+}
 /* the events panel, over the bar */
 .evpanel { background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 6px 4px; overflow-y: auto; overscroll-behavior: contain; }
 .evpanel h3 { margin: 8px 8px 4px; font: 500 11px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }

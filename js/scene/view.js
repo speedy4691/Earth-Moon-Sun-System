@@ -27,6 +27,21 @@ export class View {
     // nothing. (OrbitControls swaps turning and moving while Shift, Ctrl or Cmd is held, which gives
     // trackpads, without a wheel to hold, a way to turn: Shift + drag.)
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: null };
+    // The right button turns the view about the line of sight (roll), as one twists a sheet of paper:
+    // the angle the pointer moves through about the middle of the screen. OrbitControls keeps the
+    // camera upright, so the roll is applied on top of it each frame (update), and a standard view
+    // eases it back to 0 (flyTo's roll).
+    this.roll = 0; this.rolling = null;
+    const angle = e => { const b = dom.getBoundingClientRect(); return Math.atan2(-(e.clientY - b.top - b.height / 2), e.clientX - b.left - b.width / 2); };
+    dom.addEventListener('contextmenu', e => e.preventDefault());
+    dom.addEventListener('pointerdown', e => { if (e.button === 2) { this.rolling = { id: e.pointerId, a: angle(e) }; this._yield(); } });
+    window.addEventListener('pointermove', e => {
+      const r = this.rolling;
+      if (!r || e.pointerId !== r.id) return;
+      const a = angle(e); let d = a - r.a; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+      this.roll -= d; r.a = a;
+    }, { passive: true });
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (this.rolling && e.pointerId === this.rolling.id) this.rolling = null; }, { passive: true });
     // no browser auto-scroll on a wheel press
     dom.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     this.dom = dom;
@@ -250,7 +265,7 @@ export class View {
    * `dir`, which it turns to by a rotation along the shorter arc (blending the two directions
    * instead passed through the body when they were nearly opposite)
    */
-  flyTo(dist, { dir = null, ms = 1400, cancelable = true } = {}) {
+  flyTo(dist, { dir = null, ms = 1400, cancelable = true, roll = null } = {}) {
     const c = this.camera, t = this.controls.target;
     this.zoomLeft = 0;   // the rest of a wheel zoom would carry the camera past where it flies to
     const fromDir = c.position.clone().sub(t).normalize(), toDir = dir ? dir.clone().normalize() : null;
@@ -267,6 +282,7 @@ export class View {
     this.tween = {
       kind: 'fly', t0: performance.now(), ms, cancelable,
       fromTarget: t.clone(), fromDist: this.distance(), toDist: dist, fromDir, toDir, turn,
+      fromRoll: this.roll, toRoll: roll === null ? this.roll : roll,
     };
   }
 
@@ -335,6 +351,7 @@ export class View {
       const dir = tw.turn ? tw.fromDir.clone().applyQuaternion(_q.identity().slerp(tw.turn, k)) : c.position.clone().sub(t).normalize();
       if (dir.lengthSq() < 0.5) dir.copy(tw.toDir || new THREE.Vector3(0, 0.4, 1)).normalize();
       c.position.copy(t).addScaledVector(dir, dist);
+      this.roll = tw.fromRoll + (tw.toRoll - tw.fromRoll) * k;
       if (k >= 1) this.tween = null;
     }
     const nearFocus = t.length() < focusRadius * 0.5;
@@ -343,6 +360,7 @@ export class View {
     this._zoomStep(dt);
     const before = this.distance();
     this.controls.update();
+    if (this.roll) c.rotateZ(this.roll);   // the roll on top of the upright camera (right button)
     const cd = this.distance();
     // Should the limit push the camera out during a glide (the target already near the body, the
     // camera still nearer to it than the body's size), that is not a zoom by hand, which the glide

@@ -26,7 +26,7 @@ made or endorsed by the original author.
   (`js/scene/sky.js`). The settings list changes with the view.
 - Events to jump to (`js/astro/almanac.js`): in the sky from a city, the next (or, with time running backward, the last) sunrise, solar noon, sunset and solar midnight, and the same for the Moon; in space, the last and next Moon phases, lunar perigee and apogee, equinoxes, solstices, and Earth's perihelion and aphelion, and lunar, total solar and annular solar eclipses. The Sun, Moon and planets in the sky view are lifted by atmospheric refraction.
 - The clock always shows local time: the switch to Scientific (UT, TT, ΔT, Julian Date) is removed.
-- Standard views (Top, Bottom, Front, Right, Iso; keys 1–7 as in SolidWorks) with the ecliptic as the XY plane, in a frame fixed to the stars or turning with the Earth–Sun line, an axis indicator, and an orthographic projection to compare with the perspective one. The Space / From Earth switch sits by the Settings and Guide tabs.
+- Standard views (Front, Back, Left, Right, Top, Bottom, Isometric; keys 1–7 as in SolidWorks) in a Views list over an axis indicator, with the ecliptic as the XY plane and X toward the March equinox, and an orthographic projection (O) to compare with the perspective one. The right mouse button rolls the view about the line of sight. The Space / From Earth switch sits by the Settings and Guide tabs.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.
 - The wide view frames Earth's orbit instead of Neptune's.
