@@ -3,9 +3,9 @@
 // way the observer faces.
 //
 // The local frame comes from Astronomy Engine (Rotation_HOR_EQJ: x north, y west, z up). The Sun and
-// the Moon are placed as seen from the place itself (topocentric), and the stars, the Milky Way and
-// the constellations are those of the main view, drawn again with this view's camera. Refraction is
-// left out. The Sun and the Moon are drawn larger than they are (MOON_DEG, SUN_DEG across, against
+// the Moon are placed as seen from the place itself (topocentric), lifted by the atmosphere's
+// refraction as the planets are (so that they rise when almanacs say), and the stars, the Milky Way and
+// the constellations are those of the main view, drawn again with this view's camera (unrefracted). The Sun and the Moon are drawn larger than they are (MOON_DEG, SUN_DEG across, against
 // half a degree), so that the Moon's phase can be read; the Moon is lit from the Sun's true direction
 // and turned as it really is, so the phase, the tilt of its lit side and the face it shows are right.
 
@@ -167,9 +167,11 @@ export class SkyView {
   // that it would then be off the top; then the Moon stays a little above the centre.
   // frame.hor: where the horizon may come lowest, frame.top: where the Moon may come highest, both as
   // fractions of the half-height from the centre (set from the panels in main.js)
-  followAlt() {
+  followAlt() { return this.frameAlt(this.moonAlt); }
+  /** the same, for something at altitude `alt` */
+  frameAlt(alt) {
     const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 };
-    return Math.max(Math.atan(f.hor * t) / RAD, this.moonAlt - Math.atan(f.top * t) / RAD);
+    return Math.max(Math.atan(f.hor * t) / RAD, alt - Math.atan(f.top * t) / RAD);
   }
 
   /** work out the local frame and where the Sun and the Moon are, for instant `ms` */
@@ -177,7 +179,8 @@ export class SkyView {
     const p = PLACES[this.place], t = A.MakeTime(new Date(ms)), o = new A.Observer(p.lat, p.lon, 0);
     const R = A.Rotation_HOR_EQJ(t, o), axis = (x, y, z) => sceneOf(A.RotateVector(R, new A.Vector(x, y, z, t)));
     this.north.copy(axis(1, 0, 0)); this.west.copy(axis(0, 1, 0)); this.zen.copy(axis(0, 0, 1));
-    const at = b => sceneOf(A.Equator(b, t, o, false, true).vec);
+    // as seen from the place, of date, refracted: altitude and azimuth, then the scene's direction
+    const at = b => { const e = A.Equator(b, t, o, true, true), h = A.Horizon(t, o, e.ra, e.dec, 'normal'); return this.dir(h.altitude, h.azimuth); };
     this.sunDir.copy(at(A.Body.Sun)); this.moonDir.copy(at(A.Body.Moon));
     const hor = v => {
       const alt = Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD;

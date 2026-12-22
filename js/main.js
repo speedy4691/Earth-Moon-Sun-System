@@ -7,6 +7,7 @@ import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName, MOON_DEG } from './scene/sky.js';
+import { placeEvents, placeHorizon, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -706,11 +707,59 @@ function renderSky() {
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
 }
+// ---- events to jump to: the panel over the view bar, filled for the view shown (almanac.js)
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad = n => String(n).padStart(2, '0');
+// an instant in the clock's time: the time alone if on the clock's date, else with the day (and year)
+function fmtEvent(ms, alwaysDate) {
+  const utc = clockUtc(), c = civil(wall(ms), utc), now = civil(wall(state.simMs), utc);
+  const hm = pad(c.h) + ':' + pad(c.min), same = c.y === now.y && c.m === now.m && c.d === now.d;
+  return (same && !alwaysDate ? '' : c.d + ' ' + MON[c.m - 1] + (c.y !== now.y ? ' ' + c.y : '') + ' ') + hm;
+}
+let evKey = '';
+function openEvents(on) {
+  $('evPanel').hidden = !on;
+  for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).setAttribute('aria-expanded', on);
+  evKey = ''; hudDirty = true; hudBoxes = null; wake();
+}
+function renderEvents() {
+  const el = $('evPanel');
+  if (el.hidden) return;
+  const key = [state.view, sky.place, state.dir, timeMode, Math.floor(state.simMs / 60000)].join('|');
+  if (key === evKey) return;
+  evKey = key;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  if (state.view === 'earth') {
+    const list = placeEvents(PLACES[sky.place], state.simMs, state.dir < 0 ? -1 : 1);
+    const col = body => `<div class="ev-col"><h3>${body}${state.dir < 0 ? ', last' : ''}</h3>` + list.filter(e => e.body === body).map(e =>
+      `<button type="button" class="ev-row" data-ms="${e.ms ?? ''}" data-body="${e.body}" ${e.ms === null ? 'disabled' : ''}><b>${esc(e.label)}</b><span>${e.ms === null ? '—' : fmtEvent(e.ms)}</span></button>`).join('') + '</div>';
+    el.innerHTML = `<div class="ev-grid">${col('Sun')}${col('Moon')}</div>`;
+  } else {
+    const ev = spaceEvents(state.simMs);
+    el.innerHTML = ['Moon', 'Earth'].map(g => `<h3>${g}</h3>` + SPACE_EVENTS.filter(e => e.group === g).map(e => {
+      const { prev, next } = ev[e.key], b = (ms, arrow) => ms === null ? '<button type="button" disabled>—</button>'
+        : `<button type="button" data-ms="${ms}" title="${arrow === '◀' ? 'Last' : 'Next'} ${esc(e.label.toLowerCase())}">${arrow === '◀' ? '◀ ' : ''}${fmtEvent(ms, true)}${arrow === '▶' ? ' ▶' : ''}</button>`;
+      return `<div class="ev-line"><div>${esc(e.label)}${e.note ? `<small>${esc(e.note)}</small>` : ''}</div>${b(prev, '◀')}${b(next, '▶')}</div>`;
+    }).join('')).join('');
+  }
+}
+// jump, pause, close the panel, and in the view from Earth turn to the body (the Moon: follow it)
+function jumpToEvent(ms, body) {
+  setTime(ms, { pause: true });
+  openEvents(false);   // out of the way of what it jumped to
+  if (state.view === 'earth') {
+    if (body === 'Moon') { sky.az = null; }
+    else { const h = placeHorizon(PLACES[sky.place], body, ms); sky.az = h.az; sky.alt = sky.frameAlt(h.alt); }
+    paintSky();
+  }
+}
+
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
-  $('skyView').hidden = !earth; $('placeRow').hidden = !earth;
+  $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('placeRow2').hidden = !earth; $('spaceRow').hidden = earth;
+  openEvents(false);
   hudDirty = true;
   paintSky();
 }
@@ -728,6 +777,11 @@ function wireSky() {
     paintSky();
   });
   $('skyFollow').addEventListener('click', () => { sky.az = null; sky.alt = 20; paintSky(); });
+  for (const id of ['evBtnEarth', 'evBtnSpace']) $(id).addEventListener('click', () => openEvents($('evPanel').hidden));
+  $('evPanel').addEventListener('click', e => {
+    const b = e.target.closest('button[data-ms]');
+    if (b && b.dataset.ms) jumpToEvent(+b.dataset.ms, b.dataset.body);
+  });
   // drag to look around (the view then stops following the Moon), wheel or pinch to zoom
   const v = $('skyView'), pts = new Map();
   let press = null;   // where a single press began, to tell a click from a drag
@@ -996,6 +1050,7 @@ function placeViewbar() {
 }
 function updateHud() {
   placeViewbar();
+  renderEvents();
   const d = wall(state.simMs), utc = clockUtc(), place = timeMode === 'Local' && state.view === 'earth';
   timeEls.clock.textContent = fmtTime(d, utc);
   timeEls.date.textContent = fmtDate(d, utc);
