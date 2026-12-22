@@ -1117,6 +1117,7 @@ function placeViewbar() {
   if (vb.left !== l) vb.left = l;
   if (vb.width !== w) vb.width = w;
   if (vb.bottom !== b) vb.bottom = b;
+  $('viewbar').classList.remove('unplaced');
   // the events panel may grow up to just under the clock, and scrolls beyond that
   const ev = $('evPanel');
   if (!ev.hidden) {
@@ -1135,6 +1136,7 @@ function placeViewSeg() {
     ? { top: bar.top - a.top, left: bar.left - a.left - 8 - W, width: W, height: bar.height }
     : { top: bar.bottom - a.top + 6, left: bar.left - a.left, width: bar.width, height: 34 };
   for (const k in v) { const x = v[k].toFixed(1) + 'px'; if (s[k] !== x) s[k] = x; }
+  $('viewSeg').classList.remove('unplaced');
 }
 function updateHud() {
   placeViewbar();

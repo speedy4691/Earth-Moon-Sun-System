@@ -25,7 +25,7 @@
   <!-- which view: space, or the sky from a place on Earth (V); with the places and Follow Moon in the second -->
   <!-- Space or the sky from a place on Earth (V): beside the Settings and Guide tabs, or under them
        where there is no room (main.js placeViewSeg) -->
-  <div class="seg viewseg" id="viewSeg" role="radiogroup" aria-label="View" data-hud><button type="button" role="radio" data-view="space">Space</button><button type="button" role="radio" data-view="earth">From Earth</button></div>
+  <div class="seg viewseg unplaced" id="viewSeg" role="radiogroup" aria-label="View" data-hud><button type="button" role="radio" data-view="space">Space</button><button type="button" role="radio" data-view="earth">From Earth</button></div>
   <!-- standard views, as in CAD: the XY plane is the plane of Earth's orbit (the ecliptic), Z its north, X
        the March equinox. One button opens the list, over the axis indicator (main.js stdView) -->
   <div class="views-box" id="viewsBox" data-hud>
@@ -43,7 +43,7 @@
   </div>
   <!-- the axes, turned as the camera is: main.js paintAxes -->
   <svg class="axes" id="axes" viewBox="-50 -50 100 100" data-hud aria-hidden="true"></svg>
-  <div class="viewbar" id="viewbar" data-hud>
+  <div class="viewbar unplaced" id="viewbar" data-hud>
     <div class="viewbar-row" id="spaceRow"><button type="button" class="btn evbtn" id="evBtnSpace" aria-expanded="false" aria-controls="evPanel">Phases, seasons &amp; eclipses</button>
     </div>
     <div class="viewbar-row" id="placeRow" hidden>
@@ -131,7 +131,7 @@
     </div>
   </div>
 
-  <section class="panel info" id="info" data-hud aria-label="Selected body">
+  <section class="panel info" id="info" data-hud aria-label="Selected body" hidden>
     <div class="info-head"><div class="info-name" id="infoName" aria-live="polite">Sun</div><div class="info-type" id="infoType"></div><button type="button" class="info-min" id="infoMin" aria-expanded="true" aria-controls="infoBody"></button></div>
     <div class="info-body" id="infoBody">
     <p class="info-desc" id="infoDesc"></p>
