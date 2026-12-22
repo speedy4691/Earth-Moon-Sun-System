@@ -1484,6 +1484,17 @@ function wire() {
   // (and the card's size, which planCard measures)
   document.fonts && document.fonts.ready.then(() => { labels.remeasure(); hudBoxes = null; wake(); });
 
+  // the settings' sections: folded or not, remembered
+  let folded = {};
+  try { folded = JSON.parse(localStorage.getItem('solarSystem.folded') || '{}') || {}; } catch {}
+  for (const d of document.querySelectorAll('.set-sec')) {
+    if (folded[d.dataset.sec]) d.open = false;
+    d.addEventListener('toggle', () => {
+      folded[d.dataset.sec] = !d.open;
+      try { localStorage.setItem('solarSystem.folded', JSON.stringify(folded)); } catch {}
+      hudBoxes = null; wake();
+    });
+  }
   for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
     const k = b.dataset.toggle;
     // re-locking brings the camera back onto the body it drifted away from

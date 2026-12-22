@@ -118,6 +118,17 @@ a { color: oklch(0.84 0.07 230); }
 /* the bottom padding makes the settings at least as tall as the list (--set-pad: evenPanes in main.js) */
 .settings { padding: 11px 0 calc(12px + var(--set-pad, 0px)); }
 .settings h2 { padding: 0 12px 6px; }
+/* a folding section: its heading as the panel's headings are, with a caret; sections after the first
+   ruled off above */
+.set-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+#app:not(.earth-view) .set-sec[data-sec="view"], .earth-view .set-sec[data-sec="sky"] { margin-top: 0; padding-top: 0; border-top: 0; }
+.set-sec > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; cursor: pointer; font: 500 12px/1 var(--serif); letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); }
+.set-sec > summary::-webkit-details-marker { display: none; }
+.set-sec > summary::after { content: '▾'; letter-spacing: 0; font-size: 11px; }
+.set-sec:not([open]) > summary::after { content: '▸'; }
+@media (hover: hover) { .set-sec > summary:hover { color: var(--text); } }
+.set-sec .check { white-space: normal; line-height: 1.25; }
+@media (max-width: 959px) { .set-sec > summary { font-size: 11px; letter-spacing: 0.08em; } }
 /* a second heading, for the constellations' switches: spaced from the switches above, and tighter on
    phones, where the panel is only as wide as its tabs */
 .settings h2.sub { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); }

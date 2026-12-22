@@ -103,33 +103,46 @@
       <section class="settings" id="settings" hidden aria-label="Settings">
         <!-- one list for both views: entries marked data-in show only in that view (style.css). On phones a
              label has about 83 px beside its box (see .check in style.css): about nine letters -->
-        <h2>View</h2>
-        <button type="button" class="check" role="checkbox" data-toggle="orbits" aria-checked="true" data-in="space">Orbits<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="labels" aria-checked="true" data-in="space">Labels<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="axis" aria-checked="true" data-in="space">Spin axis<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="stars" aria-checked="true">Stars<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="milkyWay" aria-checked="true">Milky Way<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="planets" aria-checked="true" data-in="earth">Planets<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true" data-in="space">Cities<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="lock" aria-checked="true" data-in="space">Lock<i></i></button>
-        <!-- the atmosphere's bending of light near the horizon, and sunrise counted from the Sun's top edge;
+        <!-- sections fold on their headings (main.js keeps which are folded). Space: View, On Earth, Background; From Earth: Sky, Grids, Background -->
+        <details class="set-sec" data-sec="view" data-in="space" open>
+          <summary>View</summary>
+          <button type="button" class="check" role="checkbox" data-toggle="orbits" aria-checked="true">Orbits<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="labels" aria-checked="true">Labels<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="axis" aria-checked="true">Spin axis<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="lock" aria-checked="true">Lock<i></i></button>
+        </details>
+        <!-- lines on the 3D Earth (the equator, the tropics and polar circles at the latitudes set by its tilt), the cities, and
+             refraction: the atmosphere's bending of light near the horizon, with sunrise counted from the Sun's top edge;
              off: the geometric horizon and the Sun's centre, everywhere (Earth's day side, the sky, the times) -->
-        <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun's centre, no air)">Refraction<i></i></button>
-        <!-- lines on the 3D Earth: the equator, and the tropics at the latitude of the Sun's farthest reach -->
-        <h2 class="sub" data-in="space">On Earth</h2>
-        <button type="button" class="check" role="checkbox" data-toggle="terminator" aria-checked="false" data-in="space">Day / night<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="equator" aria-checked="true" data-in="space">Equator<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="tropics" aria-checked="true" data-in="space">Tropics<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="polar" aria-checked="true" data-in="space">Polar circles<i></i></button>
-        <h2 class="sub">Constellations</h2>
-        <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Boundaries<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="figures" aria-checked="true">Lines<i></i></button>
-        <!-- the view from Earth's grids, every 15°: declination and right ascension (turning with the
-             stars), and altitude and azimuth (fixed to the ground) -->
-        <h2 class="sub" data-in="earth">Grids</h2>
-        <button type="button" class="check" role="checkbox" data-toggle="eqGrid" aria-checked="true" data-in="earth">Celestial<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="altGrid" aria-checked="false" data-in="earth">Horizon<i></i></button>
-        <button type="button" class="check" role="checkbox" data-toggle="ecliptic" aria-checked="true" data-in="earth">Ecliptic<i></i></button>
+        <details class="set-sec" data-sec="earth" data-in="space" open>
+          <summary>On Earth</summary>
+          <button type="button" class="check" role="checkbox" data-toggle="terminator" aria-checked="false">Day / night<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="equator" aria-checked="true">Equator<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="tropics" aria-checked="true">Tropics<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="polar" aria-checked="true">Polar circles<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true">Cities<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
+        </details>
+        <details class="set-sec" data-sec="sky" data-in="earth" open>
+          <summary>Sky</summary>
+          <button type="button" class="check" role="checkbox" data-toggle="planets" aria-checked="true">Planets<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
+        </details>
+        <!-- the view from Earth's grids, every 15°: declination and right ascension (turning with the stars), and
+             altitude and azimuth (fixed to the ground), and the ecliptic -->
+        <details class="set-sec" data-sec="grids" data-in="earth" open>
+          <summary>Grids</summary>
+          <button type="button" class="check" role="checkbox" data-toggle="eqGrid" aria-checked="true">Celestial<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="altGrid" aria-checked="false">Horizon<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="ecliptic" aria-checked="true">Ecliptic<i></i></button>
+        </details>
+        <details class="set-sec" data-sec="bg" open>
+          <summary>Background</summary>
+          <button type="button" class="check" role="checkbox" data-toggle="stars" aria-checked="true">Stars<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="milkyWay" aria-checked="true">Milky Way<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="figures" aria-checked="true">Constellation lines<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Constellation boundaries<i></i></button>
+        </details>
         <div data-in="space">
           <!-- the sliders: reality at the left end of each, a clearer but less real view to the right -->
           <h2 class="slider-title" id="scaleTitle">Scale</h2>
