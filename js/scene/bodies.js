@@ -97,7 +97,7 @@ export class BodyViews {
     this.axis = spinAxis();
     scene.add(this.axis);
     this.axisOf = null;
-    this.showEquator = true; this.showTropics = true;   // Earth's equator and tropics (main.js settings)
+    this.showEquator = true; this.showTropics = true; this.showPolar = true;   // Earth's equator and tropics (main.js settings)
     // the decoded images are freed once on the GPU (tex), so after a lost context the maps are
     // fetched again
     renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -187,8 +187,11 @@ export class BodyViews {
       const eq = new THREE.Line(ring(), new THREE.LineBasicMaterial({ color: 0xf2c75c, transparent: true, opacity: 0.95 }));
       const dash = new THREE.LineDashedMaterial({ color: 0xe9d39a, transparent: true, opacity: 0.8, dashSize: 0.045, gapSize: 0.03 });
       const tropics = [1, -1].map(s => { const l = new THREE.Line(ring(), dash); l.computeLineDistances(); l.userData.sign = s; return l; });
-      v.lat = { group: new THREE.Group(), eq, tropics };
-      v.lat.group.add(eq, ...tropics);
+      // the Arctic and Antarctic Circles, dashed pale blue, at 90° less the obliquity
+      const ice = new THREE.LineDashedMaterial({ color: 0xa9d4ee, transparent: true, opacity: 0.85, dashSize: 0.03, gapSize: 0.025 });
+      const polar = [1, -1].map(s => { const l = new THREE.Line(ring(), ice); l.computeLineDistances(); l.userData.sign = s; return l; });
+      v.lat = { group: new THREE.Group(), eq, tropics, polar };
+      v.lat.group.add(eq, ...tropics, ...polar);
       orient.add(v.lat.group);
     }
     if (def.atmosphere) {
@@ -337,7 +340,9 @@ export class BodyViews {
         // mean obliquity of the date (IAU 2006, enough here: it changes by under 0.01° a century)
         const eps = (23.439279 - 0.0130102 * (snap.tt / 36525)) * Math.PI / 180;
         for (const l of v.lat.tropics) { l.position.y = l.userData.sign * Math.sin(eps); l.scale.set(Math.cos(eps), 1, Math.cos(eps)); }
+        for (const l of v.lat.polar) { l.position.y = l.userData.sign * Math.cos(eps); l.scale.set(Math.sin(eps), 1, Math.sin(eps)); }
         v.lat.eq.visible = this.showEquator; for (const l of v.lat.tropics) l.visible = this.showTropics;
+        for (const l of v.lat.polar) l.visible = this.showPolar;
       }
       if (v.atmo) v.atmo.scale.copy(v.mesh.scale).multiplyScalar(1 + def.atmosphere.heightKm / def.shape[0]);
       if (v.rings) v.rings.scale.setScalar(def.shape[0] * k);
