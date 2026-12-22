@@ -21,6 +21,7 @@ const FIREFOX = UA.includes('Firefox') ? +(UA.match(/Firefox\/(\d+)/) || [0, 0])
 const BITMAPS = typeof createImageBitmap === 'function' && SAFARI >= 17 && FIREFOX >= 98;
 
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const _v = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
 
 function uranusRingTexture() {
   // 1-D opacity profile from the measured ring radii, widths and optical depths
@@ -97,7 +98,7 @@ export class BodyViews {
     this.axis = spinAxis();
     scene.add(this.axis);
     this.axisOf = null;
-    this.showEquator = true; this.showTropics = true; this.showPolar = true;   // Earth's equator and tropics (main.js settings)
+    this.showEquator = true; this.showTropics = true; this.showPolar = true; this.showTerminator = true;   // Earth's equator and tropics (main.js settings)
     // the decoded images are freed once on the GPU (tex), so after a lost context the maps are
     // fetched again
     renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -191,6 +192,10 @@ export class BodyViews {
       const ice = new THREE.LineDashedMaterial({ color: 0xa9d4ee, transparent: true, opacity: 0.85, dashSize: 0.03, gapSize: 0.025 });
       const polar = [1, -1].map(s => { const l = new THREE.Line(ring(), ice); l.computeLineDistances(); l.userData.sign = s; return l; });
       v.lat = { group: new THREE.Group(), eq, tropics, polar };
+      // the day/night line: in the Earth's group, not turning with it; set in update()
+      // (a thin band rather than a 1-pixel line, so that it reads clearly at every size)
+      v.term = new THREE.Mesh(new THREE.TorusGeometry(1, 0.009, 6, 360).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff9d57 }));
+      group.add(v.term);
       v.lat.group.add(eq, ...tropics, ...polar);
       orient.add(v.lat.group);
     }
@@ -387,6 +392,18 @@ export class BodyViews {
         ru.uCenter.value.copy(v.group.position); ru.uKmPerUnit.value = 1 / k;
         ru.uSunAng.value = 695700 / sunDist;
       }
+    }
+    // Earth's day/night line, where the Sun rises or sets: its top edge on the horizon, lifted by the
+    // air, as almanacs and the Sun & Moon times count it, so 0.833° past the geometric terminator on
+    // the night side (about 90 km). A circle about the line from Earth to the Sun.
+    const e = this.views.Earth;
+    if (e && e.term) {
+      e.term.visible = this.showTerminator;
+      _v.subVectors(this.views.Sun.group.position, e.group.position).normalize();
+      const h = 0.833 * Math.PI / 180, R = e.R * 1.004;
+      e.term.quaternion.setFromUnitVectors(_Y, _v);
+      e.term.position.copy(_v).multiplyScalar(-Math.sin(h) * R);
+      e.term.scale.set(Math.cos(h) * R, 1, Math.cos(h) * R);
     }
   }
 }
