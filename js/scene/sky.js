@@ -26,6 +26,7 @@ export const PLANETS = [['Mercury', '#d6cfc4'], ['Venus', '#fff3d6'], ['Mars', '
 export const MOON_DEG = 10;
 const SUN_DEG = 8, D = 3;   // drawn sizes; distance of the discs from the eye (scene units)
 const RAD = Math.PI / 180;
+const _f = new THREE.Vector3(), _r = new THREE.Vector3();
 const sceneOf = v => new THREE.Vector3(...toScene(eqjToEcl([v.x, v.y, v.z]))).normalize();
 
 // The Moon's phase by its elongation from the Sun in ecliptic longitude (MoonPhase, 0 new, 180 full)
@@ -109,7 +110,10 @@ export class SkyView {
         }`,
     }));
     this.moonOrient = new THREE.Group(); this.moonOrient.add(this.moon);
-    this.scene.add(this.moonOrient);
+    // placed by moonFix: the Moon's place, and the squeeze that keeps it round anywhere on screen (render)
+    this.moonFix = new THREE.Group(); this.moonFix.matrixAutoUpdate = false; this.moonFix.add(this.moonOrient);
+    this.scene.add(this.moonFix);
+    this.sunScale = this.sun.scale.x;
 
     // the planets: round points, a few px across, larger and brighter the brighter the planet
     const n = PLANETS.length, geo = new THREE.BufferGeometry();
@@ -243,8 +247,29 @@ export class SkyView {
     const day = THREE.MathUtils.smoothstep(this.sunAlt, -12, 2);
     this.quadU.uDay.value = THREE.MathUtils.smoothstep(this.sunAlt, -4, 6);
     this.quadU.uTwi.value = Math.max(0, 1 - Math.abs(this.sunAlt + 3) / 9);
+    // The camera's projection keeps lines straight but stretches what is off-centre: a sphere θ from
+    // the middle of the view comes out 1/cos θ larger across and 1/cos²θ along the line from the
+    // middle (radially), so near the sides of a wide screen the Moon was an egg half again as long as
+    // wide. So the drawn Moon is squeezed by cos θ along that radial direction (square to the line of
+    // sight) and by cos θ overall, and comes out round and as large as it is in the middle. The Sun is
+    // a sprite, flat to the screen, so it is only too large (1/cos θ), never stretched: scaled by cos θ.
+    const fwd = cam.getWorldDirection(_f);
+    const keepRound = (dir) => {
+      const c = Math.max(0.2, fwd.dot(dir)), rad = _r.copy(fwd).addScaledVector(dir, -fwd.dot(dir));
+      return { c, rad: rad.lengthSq() > 1e-12 ? rad.normalize() : null };
+    };
+    const sq = keepRound(this.sunDir);
     this.sun.position.copy(this.sunDir).multiplyScalar(D);
-    this.moonOrient.position.copy(this.moonDir).multiplyScalar(D);
+    this.sun.scale.set(this.sunScale * sq.c, this.sunScale * sq.c, 1);
+    const mq = keepRound(this.moonDir), m = this.moonFix.matrix, k = mq.c;
+    // c (I − (1 − c) r rᵀ), then the place: column-major
+    const rv = mq.rad || _r.set(0, 0, 0), q = 1 - k;
+    m.set(
+      k * (1 - q * rv.x * rv.x), -k * q * rv.x * rv.y, -k * q * rv.x * rv.z, this.moonDir.x * D,
+      -k * q * rv.y * rv.x, k * (1 - q * rv.y * rv.y), -k * q * rv.y * rv.z, this.moonDir.y * D,
+      -k * q * rv.z * rv.x, -k * q * rv.z * rv.y, k * (1 - q * rv.z * rv.z), this.moonDir.z * D,
+      0, 0, 0, 1);
+    this.moonFix.matrixWorldNeedsUpdate = true;
     this.eqFrame.visible = this.show.eqGrid; this.altFrame.visible = this.show.altGrid; this.eclFrame.visible = this.show.ecliptic; this.planets.visible = this.show.planets;
     // the planets: seen in daylight only if bright (Venus, and Jupiter a little), all of them at night
     const g = this.planets.geometry, pos = g.attributes.position.array, size = g.attributes.aSize.array, al = g.attributes.aA.array;
