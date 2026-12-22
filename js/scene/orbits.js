@@ -18,6 +18,10 @@ const N = 480;
 // on the far side
 const BEHIND = Float64Array.from({ length: N }, (_, i) => Math.PI * (1 - Math.cos(Math.PI * i / (N - 1))));
 
+const MOON_MARKS = [
+  { key: 'peri', text: 'Pg', title: 'Perigee: the Moon nearest Earth' },
+  { key: 'aph', text: 'Apg', title: 'Apogee: the Moon farthest from Earth' },
+];
 const MARKS = [
   { key: 'peri', text: 'Peri', title: 'Perihelion: Earth nearest the Sun' },
   { key: 'aph', text: 'Aph', title: 'Aphelion: Earth farthest from the Sun' },
@@ -54,12 +58,17 @@ export class Orbits {
     // Marks on Earth's orbit: perihelion and aphelion (the drawn ellipse's own ends), and where Earth
     // is at the equinoxes and solstices of the year shown, with short names (labels placed by
     // main.js from `this.marks`). Ticks across the orbit, in the plane, a few % of its drawn radius.
-    const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MARKS.length * 2 * 3), 3));
-    this.ticks = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: 0xe9d39a, transparent: true, opacity: 0.9, depthWrite: false }));
-    this.ticks.frustumCulled = false;
-    scene.add(this.ticks);
-    this.marks = MARKS.map(m => ({ ...m, at: new THREE.Vector3(), on: false }));
+    // The Moon's orbit has perigee and apogee the same way (its drawn ellipse's ends, about Earth).
+    this.sets = {};
+    for (const [body, list] of [['Earth', MARKS], ['Moon', MOON_MARKS]]) {
+      const tg = new THREE.BufferGeometry();
+      tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(list.length * 2 * 3), 3));
+      const ticks = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: body === 'Moon' ? 0xc9cdd6 : 0xe9d39a, transparent: true, opacity: 0.9, depthWrite: false }));
+      ticks.frustumCulled = false;
+      scene.add(ticks);
+      this.sets[body] = { ticks, marks: list.map(m => ({ ...m, body, ticks, at: new THREE.Vector3(), on: false })) };
+    }
+    this.marks = [...this.sets.Earth.marks, ...this.sets.Moon.marks];
     this.seasonYear = null; this.seasonDirs = null;
   }
 
@@ -81,10 +90,12 @@ export class Orbits {
    * @param stamp  changes whenever the display positions do (time, scale); lines are only rebuilt then
    */
   update(snap, disp, origin, visible, map, stamp) {
-    const E = this.lines.Earth;
-    this.ticks.visible = !!E && visible('Earth');
-    if (E) { const d = disp.Earth; this.ticks.position.set(d[0] - origin[0], d[1] - origin[1], d[2] - origin[2]); }
-    for (const m of this.marks) m.on = this.ticks.visible && m.ok;
+    for (const body in this.sets) {
+      const S = this.sets[body], L = this.lines[body], d = disp[body];
+      S.ticks.visible = !!L && visible(body);
+      if (L) S.ticks.position.set(d[0] - origin[0], d[1] - origin[1], d[2] - origin[2]);
+      for (const m of S.marks) m.on = S.ticks.visible && m.ok;
+    }
     for (const name in this.lines) {
       const L = this.lines[name];
       L.line.visible = visible(name);
@@ -110,17 +121,17 @@ export class Orbits {
       }
       L.line.geometry.attributes.position.needsUpdate = true;
       L.stamp = stamp;
-      if (name === 'Earth') this.placeMarks(snap, el, P, Q, off, c, radial);
+      if (this.sets[name]) this.placeMarks(name, snap, el, P, Q, off, c, radial);
     }
   }
 
-  // the marks on Earth's drawn ellipse: at true anomaly ν, r = a(1 − e²)/(1 + e cos ν) along
+  // the marks on Earth's (or the Moon's) drawn ellipse: at true anomaly ν, r = a(1 − e²)/(1 + e cos ν) along
   // cos ν P + sin ν Q, then mapped to the display as the line is
-  placeMarks(snap, el, P, Q, off, c, radial) {
+  placeMarks(body, snap, el, P, Q, off, c, radial) {
     const year = new Date(Date.UTC(2000, 0, 1, 12) + snap.tt * 86400000).getUTCFullYear();
-    const S = this.seasons(year), pos = this.ticks.geometry.attributes.position;
+    const S = body === 'Earth' ? this.seasons(year) : null, set = this.sets[body], pos = set.ticks.geometry.attributes.position;
     const p = el.a * (1 - el.e * el.e);
-    this.marks.forEach((m, i) => {
+    set.marks.forEach((m, i) => {
       let nu;
       if (m.key === 'peri') nu = 0;
       else if (m.key === 'aph') nu = Math.PI;

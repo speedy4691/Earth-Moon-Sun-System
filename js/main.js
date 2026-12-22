@@ -101,10 +101,10 @@ function paintInfo() {
 }
 // a clicked label chooses its body, unless a body's dot is right under the pointer (see bodyAt); a
 // label pressed from the keyboard (no pointer, detail 0) always chooses its own
-// the short names of the marks on Earth's orbit (orbits.js), placed each frame in paintMarks
+// the short names of the marks on Earth's and the Moon's orbits (orbits.js), placed each frame in paintMarks
 const markEls = orbits.marks.map(m => {
   const el = document.createElement('span');
-  el.className = 'orbit-mark'; el.textContent = m.text; el.title = m.title;
+  el.className = 'orbit-mark' + (m.body === 'Moon' ? ' moon' : ''); el.textContent = m.text; el.title = m.title;
   $('labels').appendChild(el);
   return el;
 });
@@ -116,7 +116,7 @@ function paintMarks(W, H) {
     const el = markEls[i];
     let on = m.on && state.view === 'space' && state.show.labels;   // names follow Labels; the ticks, Orbits
     if (on) {
-      _mv.copy(m.at).add(orbits.ticks.position).project(camera);
+      _mv.copy(m.at).add(m.ticks.position).project(camera);
       on = _mv.z > -1 && _mv.z < 1 && Math.abs(_mv.x) < 1.05 && Math.abs(_mv.y) < 1.05;
       // kept clear of the bodies and their names (a name sits above its body), and of the panels
       const x = (_mv.x + 1) / 2 * W, y = (1 - _mv.y) / 2 * H;
