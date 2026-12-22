@@ -725,7 +725,7 @@ function renderSky() {
   const below = deg => 0.6 * deg / sky.fov * r.h + 14;
   put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(10));
   put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(8));
-  for (const g of sky.gridLabels()) {
+  for (const g of sky.gridLabels(r)) {
     let el = gridEls.get(g.key);
     if (!el) { el = document.createElement('span'); el.className = 'sky-lbl grid ' + g.cls; el.textContent = g.text; $('gridLbls').append(el); gridEls.set(g.key, el); }
     put(el, g.on ? g.dir : null, g.dy || 0);
