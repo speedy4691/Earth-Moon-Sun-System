@@ -230,7 +230,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .viewbar-row .evbtn[aria-expanded="true"], .viewbar-row .evbtn:hover { color: var(--accent-text); }
 #spaceRow .evbtn, #placeRow2 .btn { flex: 1; }
 /* the events panel, over the bar */
-.evpanel { background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 6px 4px; max-height: calc(100vh - var(--ctl-h, 130px) - 200px); overflow-y: auto; }
+.evpanel { background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 6px 4px; overflow-y: auto; overscroll-behavior: contain; }
 .evpanel h3 { margin: 8px 8px 4px; font: 500 11px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
 .ev-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 6px; }
 .ev-col { display: flex; flex-direction: column; min-width: 0; }
@@ -242,8 +242,17 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .ev-line > div { padding: 6px 4px; font: 400 14px/1.2 var(--serif); color: var(--text); min-width: 0; }
 .ev-line > div small { display: block; font-size: 11px; color: var(--text-3); }
 .ev-line button { padding: 6px 8px; border: 1px solid var(--line); background: none; color: var(--text-2); font: 400 11px/1.2 var(--mono); white-space: nowrap; cursor: pointer; }
+.ev-line button small { font-size: 10px; color: var(--accent-text); }
 .ev-line button:hover, .ev-line button:focus-visible { background: var(--accent-soft); color: var(--accent-text); }
-@media (max-width: 420px) { .ev-grid { grid-template-columns: minmax(0, 1fr); } .ev-line button { padding: 6px 5px; font-size: 10px; } }
+@media (max-width: 520px) {
+  .ev-grid { grid-template-columns: minmax(0, 1fr); }
+  /* the name over its two dates */
+  .ev-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 2px; padding-bottom: 6px; }
+  .ev-line > div { grid-column: 1 / -1; padding-bottom: 0; }
+  .ev-line > div small { display: inline; margin-left: 6px; }
+  .ev-line button { padding: 6px 2px; font-size: 10px; letter-spacing: -0.02em; }
+  .ev-line button small { font-size: 9px; }
+}
 .sky-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
 .sky-view:active { cursor: grabbing; }
 .sky-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 15px/1 var(--serif); letter-spacing: 0.14em; color: rgb(var(--ink-rgb) / 0.9); text-shadow: 0 1px 4px #000; }

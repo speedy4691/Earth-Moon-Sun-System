@@ -54,7 +54,29 @@ export const SPACE_EVENTS = [
   { group: 'Earth', key: 'solstice', label: 'Solstice' },
   { group: 'Earth', key: 'perihelion', label: 'Perihelion', note: 'Earth nearest the Sun' },
   { group: 'Earth', key: 'aphelion', label: 'Aphelion', note: 'Earth farthest from the Sun' },
+  { group: 'Eclipses', key: 'lunarEcl', label: 'Lunar eclipse', note: 'Partial or total' },
+  { group: 'Eclipses', key: 'totalEcl', label: 'Total solar eclipse', note: 'Hybrid ones included' },
+  { group: 'Eclipses', key: 'annularEcl', label: 'Annular solar eclipse' },
 ];
+
+// Eclipses: Astronomy Engine searches only forward, so a list is made once for ±6 years around the
+// clock and made again when the clock gets within 3 years of either end. Instants are the greatest
+// eclipse; the kind goes with each ('total', 'partial', 'annular', 'hybrid').
+let eclCache = null;
+function eclipses(at) {
+  if (eclCache && at > eclCache.lo + 3 * 365 * DAY && at < eclCache.hi - 3 * 365 * DAY) return eclCache;
+  const lo = at - 6 * 365 * DAY, hi = at + 6 * 365 * DAY, lunar = [], solar = [];
+  let e = A.SearchLunarEclipse(T(lo));
+  while (ms(e.peak) < hi) { if (e.kind !== 'penumbral') lunar.push({ ms: ms(e.peak), kind: e.kind }); e = A.NextLunarEclipse(e.peak); }
+  let s = A.SearchGlobalSolarEclipse(T(lo));
+  while (ms(s.peak) < hi) { solar.push({ ms: ms(s.peak), kind: s.kind }); s = A.NextGlobalSolarEclipse(s.peak); }
+  return eclCache = { lo, hi, lunar, solar };
+}
+// the last before `at` and the next after it in a sorted list of { ms, kind }, a minute's margin each side
+function around(list, at) {
+  const prev = [...list].reverse().find(x => x.ms < at - 60000), next = list.find(x => x.ms > at + 60000);
+  return { prev: prev?.ms ?? null, next: next?.ms ?? null, prevKind: prev?.kind, nextKind: next?.kind };
+}
 
 /** for each event, { prev, next } instants (ms) around `at` */
 export function spaceEvents(at) {
@@ -74,6 +96,10 @@ export function spaceEvents(at) {
         let a = A.SearchPlanetApsis(A.Body.Earth, T(at - 400 * DAY));
         for (let i = 0; i < 6; i++) { if (a.kind === kind) list.push(ms(a.time)); a = A.NextPlanetApsis(A.Body.Earth, a); }
         out[e.key] = { prev: [...list].reverse().find(x => x < at - 60000) ?? null, next: list.find(x => x > at + 60000) ?? null };
+      } else if (e.group === 'Eclipses') {
+        const E = eclipses(at);
+        out[e.key] = e.key === 'lunarEcl' ? around(E.lunar, at)
+          : around(E.solar.filter(x => e.key === 'totalEcl' ? x.kind === 'total' || x.kind === 'hybrid' : x.kind === 'annular'), at);
       } else {
         const y = new Date(at).getUTCFullYear(), list = [];
         for (const yy of [y - 1, y, y + 1]) {

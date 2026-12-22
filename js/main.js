@@ -736,9 +736,11 @@ function renderEvents() {
     el.innerHTML = `<div class="ev-grid">${col('Sun')}${col('Moon')}</div>`;
   } else {
     const ev = spaceEvents(state.simMs);
-    el.innerHTML = ['Moon', 'Earth'].map(g => `<h3>${g}</h3>` + SPACE_EVENTS.filter(e => e.group === g).map(e => {
-      const { prev, next } = ev[e.key], b = (ms, arrow) => ms === null ? '<button type="button" disabled>—</button>'
-        : `<button type="button" data-ms="${ms}" title="${arrow === '◀' ? 'Last' : 'Next'} ${esc(e.label.toLowerCase())}">${arrow === '◀' ? '◀ ' : ''}${fmtEvent(ms, true)}${arrow === '▶' ? ' ▶' : ''}</button>`;
+    // eclipses whose kind isn't in their row's name say it (lunar: total or partial; solar: hybrid)
+    const kindTag = (e, k) => k && (e.key === 'lunarEcl' || k === 'hybrid') ? ` <small>${k}</small>` : '';
+    el.innerHTML = ['Moon', 'Earth', 'Eclipses'].map(g => `<h3>${g}</h3>` + SPACE_EVENTS.filter(e => e.group === g).map(e => {
+      const { prev, next, prevKind, nextKind } = ev[e.key], b = (ms, arrow) => ms === null ? '<button type="button" disabled>—</button>'
+        : `<button type="button" data-ms="${ms}" title="${arrow === '◀' ? 'Last' : 'Next'} ${esc(e.label.toLowerCase())}">${arrow === '◀' ? '◀ ' : ''}${fmtEvent(ms, true)}${kindTag(e, arrow === '◀' ? prevKind : nextKind)}${arrow === '▶' ? ' ▶' : ''}</button>`;
       return `<div class="ev-line"><div>${esc(e.label)}${e.note ? `<small>${esc(e.note)}</small>` : ''}</div>${b(prev, '◀')}${b(next, '▶')}</div>`;
     }).join('')).join('');
   }
@@ -1044,6 +1046,13 @@ function placeViewbar() {
   if (vb.left !== l) vb.left = l;
   if (vb.width !== w) vb.width = w;
   if (vb.bottom !== b) vb.bottom = b;
+  // the events panel may grow up to just under the clock, and scrolls beyond that
+  const ev = $('evPanel');
+  if (!ev.hidden) {
+    const head = document.querySelector('header.time').getBoundingClientRect().bottom, rows = $('viewbar').offsetHeight - ev.offsetHeight;
+    const m = Math.max(120, c.top - 8 - rows - head - 12).toFixed(0) + 'px';
+    if (ev.style.maxHeight !== m) ev.style.maxHeight = m;
+  }
 }
 function updateHud() {
   placeViewbar();
