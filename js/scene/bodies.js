@@ -92,6 +92,8 @@ export class BodyViews {
     this.shared = shared;   // { nightOn: {value}, bright: {value} }
     // where Earth's day ends: the Sun's altitude (degrees, below the horizon) at sunrise and sunset
     this.dayEdge = { value: 0.833 };
+    // the sunlight map on Earth (shaders.js): 0 off, 1 now, 2 averaged over 24 hours
+    this.sunMap = { value: 0 };
     this.refraction = true;
     this.onChange = () => {};   // called when something finishes loading
     this.month = 0;             // of the simulated date, 1–12 (setMonth), for the monthly maps
@@ -167,7 +169,7 @@ export class BodyViews {
     const extinction = def.atmosphere && def.atmosphere.tauZenith;
     v.nightU = t.night ? { value: null } : null;
     v.pending = !!(t.map || t.night || t.clouds || t.rough);
-    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth', dayEdge: this.dayEdge });
+    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth', dayEdge: this.dayEdge, sunMap: def.name === 'Earth' ? this.sunMap : null });
     v.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), mat);
     v.mesh.userData.name = def.name;
     orient.add(v.mesh);
@@ -267,7 +269,7 @@ export class BodyViews {
     if (t.rough) this.setRough(v);
     if (t.night) this.tex(t.night, true, tx => { v.nightU.value = tx; });
     if (t.clouds) this.tex(t.clouds, false, tx => {
-      v.clouds.material.alphaMap = tx; v.clouds.material.needsUpdate = true; v.clouds.visible = true;
+      v.clouds.material.alphaMap = tx; v.clouds.material.needsUpdate = true; v.cloudsIn = true; v.clouds.visible = !this.sunMap.value;
     });
   }
 
@@ -348,7 +350,7 @@ export class BodyViews {
         this.axis.scale.setScalar(def.shape[2] * k);
       }
       if (!v.u) continue;   // the Sun
-      if (v.clouds) v.clouds.scale.copy(v.mesh.scale).multiplyScalar(1.002);
+      if (v.clouds) { v.clouds.scale.copy(v.mesh.scale).multiplyScalar(1.002); v.clouds.visible = !!v.cloudsIn && !this.sunMap.value; }
       if (v.lat) {
         v.lat.group.scale.copy(v.mesh.scale).multiplyScalar(1.004);
         // mean obliquity of the date (IAU 2006, enough here: it changes by under 0.01° a century)
@@ -362,7 +364,7 @@ export class BodyViews {
         v.lat.eq.visible = this.showEquator; for (const l of v.lat.tropics) l.visible = this.showTropics;
         for (const l of v.lat.polar) l.visible = this.showPolar;
       }
-      if (v.atmo) v.atmo.scale.copy(v.mesh.scale).multiplyScalar(1 + def.atmosphere.heightKm / def.shape[0]);
+      if (v.atmo) { v.atmo.scale.copy(v.mesh.scale).multiplyScalar(1 + def.atmosphere.heightKm / def.shape[0]); v.atmo.visible = !(this.sunMap.value && v.clouds); }   // (no air glow over Earth's sunlight map)
       if (v.rings) v.rings.scale.setScalar(def.shape[0] * k);
 
       // true geometry for the lighting, in km relative to this body's centre

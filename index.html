@@ -45,6 +45,13 @@
     </div>
   </div>
   <!-- the axes, turned as the camera is: main.js paintAxes -->
+  <!-- the sunlight map's colour key (Space, with the map on) -->
+  <div class="sun-key" id="sunKey" data-hud hidden>
+    <div class="sun-key-title" id="sunKeyTitle"></div>
+    <div class="sun-key-bar"></div>
+    <div class="sun-key-ticks" id="sunKeyTicks"></div>
+    <div class="sun-key-note" id="sunKeyNote"></div>
+  </div>
   <svg class="axes" id="axes" viewBox="-50 -50 100 100" data-hud aria-hidden="true"></svg>
   <div class="viewbar unplaced" id="viewbar" data-hud>
     <!-- the place: one button naming it, opening the list above it; Follow Moon beside it -->
@@ -125,6 +132,15 @@
           <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true">Cities<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="pin" aria-checked="true" title="The gold pin marking the place chosen for From Earth">From Earth pin<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
+        </details>
+        <!-- the sunlight map on Earth (Space): how much sunlight arrives, W/m², now or over 24 hours. main.js, shaders.js -->
+        <details class="set-sec" data-sec="sunlight" data-in="space" open>
+          <summary>Sunlight on Earth</summary>
+          <div role="radiogroup" aria-label="Sunlight map">
+            <button type="button" class="check" role="radio" data-sunmap="0" aria-checked="true" title="Earth's own map">Off<i></i></button>
+            <button type="button" class="check" role="radio" data-sunmap="1" title="Sunlight arriving now, per square metre of ground: strongest where the Sun is overhead, none at night">Now<i></i></button>
+            <button type="button" class="check" role="radio" data-sunmap="2" title="Sunlight per square metre averaged over the whole day (24 hours) at each latitude: what warms the ground through the seasons">24-hour average<i></i></button>
+          </div>
         </details>
         <details class="set-sec" data-sec="sky" data-in="earth" open>
           <summary>Sky</summary>
@@ -275,6 +291,7 @@
       <li><b>Day and night.</b> In <b>Space</b>, the settings’ <b>Day / night</b> draws an orange line on Earth where the Sun is rising or setting: its top edge on the horizon, lifted by the air, as sunrise and sunset times are counted (so about 90 km into the darkened side of the geometric half). Earth’s shading ends at the same place: for clarity the day side is lit nearly evenly up to that edge, warmer near it where the sunlight crosses more air, instead of fading gradually as a photograph would show, so the line is off to begin with.</li>
       <li><b>Marks on Earth’s orbit.</b> Ticks across Earth’s orbit mark perihelion (<b>Peri</b>, nearest the Sun, early January) and aphelion (<b>Aph</b>, farthest, early July), and where Earth is at the March and September equinoxes (<b>Mar Eq</b>, <b>Sep Eq</b>) and the June and December solstices (<b>Jun Sol</b>, <b>Dec Sol</b>) of the year on the clock; hover over one for its date. The Moon’s orbit has the same for perigee (<b>Pg</b>, nearest Earth) and apogee (<b>Apg</b>, farthest), at the ends of its orbit as drawn for the moment shown (it turns and changes shape over the months, pulled by the Sun). The ticks show with <b>Orbits</b> and their names with <b>Labels</b>; the names step aside for the bodies’ names.</li>
       <li><b>Sun and Moon size.</b> In <b>From Earth</b>, the slider under Sky sets how large the Sun and the Moon are drawn: <b>Real</b>, their true size as seen from the place (about half a degree, the Moon’s changing a little with its distance), up to <b>Enlarged</b> (8° and 10° across), large enough to see the Moon’s phase at a glance.</li>
+      <li><b>Sunlight on Earth.</b> In Space, the settings' <b>Sunlight on Earth</b> colours Earth by how much sunlight arrives per square metre at the top of the air (the key, top left, gives the scale in W/m²). <b>Now</b>: strongest under the overhead Sun, fading toward the day/night line as the same sunbeam spreads over more ground. <b>24-hour average</b>: day and night together at each latitude, which is what drives the seasons: at the June solstice the north is bright (long days, high Sun) and the south dark, and in December the reverse, even though Earth is closest to the Sun in early January. The key shows the Sun's distance and the sunlight facing it: about 1408 W/m² in January and 1317 in July, a 7% swing, much smaller than the tilt's effect. Around a solstice, the summer pole gets the most of all in 24 hours.</li>
       <li><b>Calendar and leap days.</b> A year of seasons is about 365.2422 days. The <b>Calendar</b> settings show what each rule does, best with the orbit marks or the Sun &amp; Moon times. <b>No leap days</b>: 365-day years counted from 1 January of the year shown, so the solstices come about 6 hours later each year: a day every four years, a month in about 120 years. <b>Julian (every 4th year)</b>: 365.25 days, a little too long, so the calendar gains a day on the seasons every 128 years; with <kbd>Ctrl</kbd> + Year, each 1000 years moves the December solstice almost 8 days earlier on the calendar. <b>Gregorian</b>: also skips the leap day in 3 of every 400 years (1700, 1800, 1900, not 2000), 365.2425 days, which holds the seasons to within a day for over 3000 years. <b>Historical</b>: Julian before 15 October 1582, Gregorian after.</li>
       <li><b>Paths.</b> In <b>From Earth</b>, the settings’ Paths draw: <b>Sun today</b> and <b>Moon today</b>, each one’s path across the sky through the day, with a dot and the clock time at each hour (lower and shorter in winter, higher and longer in summer; the Moon’s shifts from night to night); the <b>Analemma</b>, the Sun at this clock time on every day of a year, a tall figure of eight: its height is the seasons, its width the year’s uneven days (Earth’s tilt and its elliptical orbit); and <b>Moon, 4 weeks</b>, the Moon at this clock time on each of the next 28 days, each dot dated: it moves about 12° east a day, against the stars, and rises about 50 minutes later each day, so at a fixed time it steps across the sky and back.</li>
       <li><b>Solar eclipses from Earth.</b> When the Moon passes in front of the Sun it shows as a dark disc against it, and the sky darkens with how much of the Sun is covered: hardly at all until most of it is gone, then quickly, to a deep blue with the brighter stars out at totality. As the Moon comes within 12° of the Sun, both shrink to their true sizes whatever the size slider says, so the eclipse is as large, as long and as total as it really is.</li>

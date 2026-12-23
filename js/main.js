@@ -40,6 +40,7 @@ const state = {
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
   calendar: 'greg',
+  sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
   show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
@@ -665,6 +666,7 @@ function frame(now) {
   const perFrame = rate() * frameDt;
   bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator; bodies.refraction = state.show.refraction;
   bodies.update(snap, disp, origin, scale, perFrame);
+  paintSunKey();
   for (const def of BODIES) {
     const v = bodies.views[def.name];
     const isMoon = def.parent && def.parent !== 'Sun';
@@ -1549,6 +1551,24 @@ function readUrl() {
 }
 
 // ---------------------------------------------------------------- controls wiring
+// the sunlight map's key: its scale, and how far the Sun is (the solar constant scaled by 1/r²)
+let sunKeyText = '';
+function paintSunKey() {
+  const on = state.sunMap > 0 && state.view === 'space';
+  let text = '';
+  if (on) {
+    const p = snap.bodies.Earth.pos, r = Math.hypot(p[0], p[1], p[2]) / AU_KM;
+    text = state.sunMap + '|' + r.toFixed(4) + '|' + Math.round(1361 / (r * r));
+  }
+  if (text === sunKeyText) return;
+  sunKeyText = text;
+  $('sunKey').hidden = !on;
+  if (!on) return;
+  const [, r, S] = text.split('|');
+  $('sunKeyTitle').textContent = state.sunMap === 1 ? 'Sunlight now, W/m²' : 'Sunlight, 24-hour average, W/m²';
+  $('sunKeyTicks').innerHTML = (state.sunMap === 1 ? [0, 350, 700, 1050, 1400] : [0, 150, 300, 450, 600]).map(x => '<span>' + x + '</span>').join('');
+  $('sunKeyNote').textContent = 'Sun ' + (+r).toFixed(3) + ' AU away: ' + S + ' W/m² facing it (top of the air)';
+}
 function paintToggles() {
   wake();
   for (const b of document.querySelectorAll('[data-toggle]')) {
@@ -1558,6 +1578,8 @@ function paintToggles() {
   }
   for (const b of document.querySelectorAll('[data-info]')) b.setAttribute('aria-checked', b.dataset.info === state.info);
   for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-checked', b.dataset.cal === state.calendar);
+  for (const b of document.querySelectorAll('[data-sunmap]')) b.setAttribute('aria-checked', +b.dataset.sunmap === state.sunMap);
+  bodies.sunMap.value = state.sunMap; sunKeyText = '';
   paintInfo();
   saveSettings();
 }
@@ -1568,7 +1590,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, sunMap: state.sunMap, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1582,6 +1604,7 @@ function restoreSettings() {
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
       if (CALENDARS.includes(v.calendar)) setCal(v.calendar);
+      if ([0, 1, 2].includes(v.sunMap)) state.sunMap = v.sunMap;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
@@ -1641,6 +1664,7 @@ function wire() {
   });
   // Body info: a change starts afresh, the panel folded (or not shown)
   for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { setCal(b.dataset.cal); paintToggles(); });
+  for (const b of document.querySelectorAll('[data-sunmap]')) b.addEventListener('click', () => { state.sunMap = +b.dataset.sunmap; paintToggles(); wake(); });
   for (const b of document.querySelectorAll('[data-info]')) b.addEventListener('click', () => {
     state.info = b.dataset.info; dataOpen = false; info.setMin(true);
     paintToggles();

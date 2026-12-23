@@ -169,6 +169,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     sh.uniforms.uBright = opts.bright || { value: 0 };
     if (opts.night) { sh.uniforms.uNight = opts.night; sh.uniforms.uNightOn = opts.nightOn; }
     if (opts.clearDay) sh.uniforms.uDayEdge = opts.dayEdge;
+    if (opts.sunMap) sh.uniforms.uSunMap = opts.sunMap;
     // The mesh's flat facets lie up to 5 km (Earth, 96 × 64 segments) inside the true surface, and
     // at a low Sun that moves a shadow computed there sideways by 5 km · cot(altitude): 30 km at 10°.
     // So the point is lifted back onto the ellipsoid per fragment. The mesh is a unit sphere
@@ -176,9 +177,11 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     // interpolated unit-sphere position: only |u| is needed.
     sh.vertexShader = VARYINGS + 'uniform float uPhysScale;\n' + sh.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\n  vOmRel = mat3(modelMatrix) * transformed * uPhysScale;\n  vOmUnit = transformed;');
+      '#include <begin_vertex>\n  vOmRel = mat3(modelMatrix) * transformed * uPhysScale;\n  vOmUnit = transformed;' + (opts.sunMap ? '\n  vPoleW = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));' : ''));
+    if (opts.sunMap) sh.vertexShader = 'varying vec3 vPoleW;\n' + sh.vertexShader;
     let frag = VARYINGS + COMMON + 'uniform float uBlurU;\nuniform int uBlurN;\nuniform float uBright;\n' + (opts.clearDay ? 'uniform float uDayEdge;\n' : '');
     if (opts.night) frag += 'uniform sampler2D uNight;\nuniform float uNightOn;\n';
+    if (opts.sunMap) frag += 'uniform float uSunMap;\nvarying vec3 vPoleW;\n';
     let body = sh.fragmentShader;
     if (opts.blur) {
       // average the map over the longitude swept during one frame: what a camera with a
@@ -269,9 +272,42 @@ export function patchBodyMaterial(mat, u, opts = {}) {
 #endif
 #include <opaque_fragment>`);
     }
+    if (opts.sunMap) {
+      // The sunlight map (Earth, for teaching; settings): sunlight arriving at the top of the
+      // atmosphere, W/m², as a colour scale over the map. uSunMap 1: now, S·cos(zenith angle);
+      // 2: averaged over 24 hours at this latitude on this date (the standard daily-insolation formula:
+      // Q = S/π · (h0·sinφ·sinδ + cosφ·cosδ·sin h0), h0 the Sun's hour angle at sunset). S is the solar
+      // constant, 1361 W/m², scaled by (1 AU / Earth's distance)², so January's perihelion shows
+      // about 7% more than July's aphelion. Same scale for both: 0 to 1400 W/m² (now), 0 to 600 (24 h).
+      body = body.replace('#include <opaque_fragment>', /* glsl */`
+  if (uSunMap > 0.5) {
+    float r = length(uSunRel) / 149597870.7;
+    float S = 1361.0 / (r * r);
+    vec3 nW = normalize((vec4(normalize(nonPerturbedNormal), 0.0) * viewMatrix).xyz);   // local vertical (ellipsoid), world
+    float I, top;
+    if (uSunMap < 1.5) {
+      I = S * max(dot(nW, normalize(uSunRel - omP)), 0.0); top = 1400.0;
+    } else {
+      float sd = dot(normalize(uSunRel), vPoleW), sp = clamp(dot(nW, vPoleW), -1.0, 1.0);
+      float cd = sqrt(max(1.0 - sd * sd, 0.0)), cp = sqrt(max(1.0 - sp * sp, 0.0));
+      float ch = (cp * cd > 1e-6) ? clamp(-(sp * sd) / (cp * cd), -1.0, 1.0) : (sp * sd > 0.0 ? -1.0 : 1.0);
+      float h0 = acos(ch);
+      I = S / 3.14159265 * (h0 * sp * sd + cp * cd * sin(h0)); top = 600.0;
+    }
+    float x = clamp(I / top, 0.0, 1.0);
+    // dark purple through red and orange to pale yellow (an "inferno"-like scale: brighter = more)
+    vec3 c = x < 0.33 ? mix(vec3(0.05, 0.03, 0.18), vec3(0.55, 0.10, 0.45), x / 0.33)
+           : x < 0.66 ? mix(vec3(0.55, 0.10, 0.45), vec3(0.95, 0.42, 0.10), (x - 0.33) / 0.33)
+                      : mix(vec3(0.95, 0.42, 0.10), vec3(1.0, 0.95, 0.62), (x - 0.66) / 0.34);
+    // keep the land and sea faintly visible under the colours
+    float g = dot(material.diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    outgoingLight = pow(c, vec3(2.2)) * min(0.8 + 0.6 * g, 1.1);   // (the key's colours are sRGB; the output gets converted)
+  }
+#include <opaque_fragment>`);
+    }
     sh.fragmentShader = body.replace('#include <common>', '#include <common>\n' + frag);
   };
-  mat.customProgramCacheKey = () => 'om' + (opts.night ? 'N' : '') + (opts.blur ? 'B' : '') + (opts.lunar ? 'L' : '') + (opts.extinction ? 'X' + opts.extinction.join() : '') + (opts.clearDay ? 'C' : '');
+  mat.customProgramCacheKey = () => 'om' + (opts.night ? 'N' : '') + (opts.blur ? 'B' : '') + (opts.lunar ? 'L' : '') + (opts.extinction ? 'X' + opts.extinction.join() : '') + (opts.clearDay ? 'C' : '') + (opts.sunMap ? 'S' : '');
 }
 
 // ---- Sun: the white-light photosphere ----------------------------------------------------------
