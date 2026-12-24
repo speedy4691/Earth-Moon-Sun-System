@@ -40,8 +40,10 @@ const geo = (a, b, s) => a * Math.pow(b / a, s);
 const SPREAD = { Earth: { gain: 12, width: 0.07 }, Moon: { gain: 4.5, width: 0.15 } };   // e 0.017 → ~0.2; 0.055 → ~0.25
 const spread = (x, { gain, width }) => 1 + gain * width * Math.tanh((x - 1) / width);
 // Earth's size is the reference: the Moon is drawn in true proportion to it (0.27 as wide), so that
-// it lines up with Earth no more often than it must; only the Sun's size is compressed.
-const sizeC = Rkm => 1.6 * (Rkm < 6371 ? Rkm / 6371 : Math.pow(Rkm / 6371, 0.32));
+// it lines up with Earth no more often than it must; every other body's size is compressed (as in
+// the original), so the small planets and moons stay visible.
+const MOON_R = 1737.4;
+const sizeC = Rkm => 1.6 * (Math.abs(Rkm - MOON_R) < 0.5 ? Rkm / 6371 : Math.pow(Rkm / 6371, 0.32));
 // overview distance of a moon on its mean orbit, scene units
 function overviewMoon(name, parent, parentRkm) {
   const a = MEAN_A[name], L = LOG_LAYOUT[parent];

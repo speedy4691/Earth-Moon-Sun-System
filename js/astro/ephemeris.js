@@ -39,7 +39,7 @@ export function eqjToEcl(v) {
   ];
 }
 
-const PLANETS = ['Earth'];
+const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 const GALILEAN = { Io: 'io', Europa: 'europa', Ganymede: 'ganymede', Callisto: 'callisto' };
 // bodies whose spin axis astronomy-engine knows (IAU); the rest are tidally locked moons
 const IAU_AXIS = new Set(['Sun', 'Moon', ...PLANETS]);

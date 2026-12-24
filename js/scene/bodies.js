@@ -243,7 +243,7 @@ export class BodyViews {
     const tanF = Math.tan(camera.fov * Math.PI / 360);
     for (const name in this.views) {
       const v = this.views[name];
-      if (!v.pending || !v.R) continue;
+      if (!v.pending || !v.R || !v.group.visible) continue;   // (the other planets' maps only once shown)
       const rpx = v.R / Math.max(camera.position.distanceTo(v.group.position), 1e-12) * (H / 2) / tanF;
       if (rpx > 3) this.loadMaps(v);
     }

@@ -90,9 +90,6 @@
     </div>
     <div class="clock" id="clock">--:--:--</div>
     <div class="date-row"><span class="date" id="date">loading…</span></div>
-    <!-- one preset view out from the body in the centre (main.js outStep), named for where it leads;
-         with nothing farther out it is invisible but keeps its place, so nothing below it moves -->
-    <button type="button" class="chip out off" id="outBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 14V8.2a2.7 2.7 0 0 0-2.7-2.7H3.2M6.4 2.3 3.2 5.5l3.2 3.2"/></svg><span>Whole system</span></button>
   </header>
 
   <div class="right" id="right">
@@ -127,6 +124,7 @@
           <button type="button" class="check" role="checkbox" data-toggle="labels" aria-checked="true">Labels<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="axis" aria-checked="true">Spin axis<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="lock" aria-checked="true">Lock<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="solarSystem" data-adv aria-checked="false" title="The other planets and their main moons, in their real positions">Other planets<i></i></button>
         </details>
         <!-- lines on the 3D Earth (the equator, the tropics and polar circles at the latitudes set by its tilt), the cities, and
              refraction: the atmosphere's bending of light near the horizon, with sunrise counted from the Sun's top edge;
@@ -295,7 +293,7 @@
     <h3>Getting around</h3>
     <ul class="basics">
       <li><b>Look around.</b> With a mouse, hold down the scroll wheel and move to turn the view, drag with the left button to move it sideways, drag with the right button to turn it about the line of sight (round the middle of the screen), and scroll to zoom. On a trackpad, hold <kbd>Shift</kbd> and drag to turn. At the top of <b>Show</b>, <b>Simple</b> lists the everyday switches and <b>Advanced</b> adds the rest (the calendar, refraction, the grids and paths for the expert, and more). On a touchscreen, drag with one finger to turn, with two to move sideways, and pinch to zoom.</li>
-      <li><b>Visit a body.</b> Click it or its label, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
+      <li><b>Visit a body.</b> Click it or its label, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close. Scroll or pinch to zoom in and out. If you have moved the view sideways, choosing it again first brings it back to the centre. On phones the tabs show only their icons: an eye for Show and an open book for the Guide. <b>Other planets</b> (Show → View, in Advanced) adds the rest of the Solar System, with the main moons, in their real positions.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from AD 1 to 6030 (for BC dates, step back with the year buttons; the model reaches 12075 BC), and <b>Now</b> comes back to the present.</li>
       <li><b>Show</b> (the eye tab, top right) turns orbits, labels, the spin axis, the stars, the Milky Way, the constellations’ boundaries and lines, and Earth’s city lights on and off, and set <b>Lock</b>. Below them, two sliders have reality at their left end: <b>Scale</b> runs from the real scale to an overview, and <b>Night sides</b> from real, dark night sides to lit ones. All are kept for your next visit.</li>
@@ -324,8 +322,7 @@
       <dt><kbd>T</kbd></dt><dd>overview ↔ real scale</dd>
       <dt><kbd>V</kbd></dt><dd>space ↔ view from Earth</dd>
       <dt><kbd>H</kbd></dt><dd>hide / show the interface</dd>
-      <dt><kbd>Backspace</kbd></dt><dd>one view out</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Earth’s whole orbit</dd>
+      <dt><kbd>Esc</kbd></dt><dd>close the open panel</dd>
     </dl>
 
     <p class="more-hint">More, for the curious:</p>

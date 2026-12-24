@@ -230,9 +230,10 @@ const ALL_BODIES = [
   },
 ];
 
-// This edition shows only these three bodies.
-const SHOWN = new Set(['Sun', 'Earth', 'Moon']);
-export const BODIES = ALL_BODIES.filter(b => SHOWN.has(b.name));
+// This edition centres on these three; the rest of the Solar System is drawn only with Show →
+// Other planets (Advanced; main.js shownBody)
+export const CORE = new Set(['Sun', 'Earth', 'Moon']);
+export const BODIES = ALL_BODIES;
 
 export const BY_NAME = Object.fromEntries(BODIES.map(b => [b.name, b]));
 

@@ -1,7 +1,9 @@
 // Solar System: app state, main loop and controls.
 import * as THREE from '../vendor/three.min.js';
 import { snapshot, AU_KM } from './astro/ephemeris.js';
-import { BODIES, BY_NAME, meanRadius } from './data/bodies.js';
+import { BODIES, BY_NAME, CORE, meanRadius } from './data/bodies.js';
+// the Sun, Earth and the Moon always; the other planets and their moons with Show → Other planets
+const shownBody = name => CORE.has(name) || state.show.solarSystem;
 import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
@@ -42,7 +44,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: false, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: false, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -238,9 +240,10 @@ function closeSpan() {
 // wherever the view is centred (the orbit can reach that much farther from an outer planet).
 function maxDistance() {
   const W = stage.clientWidth || 1, H = stage.clientHeight || 1, t = view.controls.target, o = view.origin;
-  const r = scale.helio(1.5 * AU_KM) + Math.hypot(t.x + o[0], t.y + o[1], t.z + o[2]);   // + the Sun's distance from the target
+  const far = (state.show.solarSystem ? 50 : 1.5) * AU_KM;   // (out past Pluto with the other planets)
+  const r = scale.helio(far) + Math.hypot(t.x + o[0], t.y + o[1], t.z + o[2]);   // + the Sun's distance from the target
   const side = Math.min(W, H, free.bottom - free.top);
-  return Math.max(3.2 * scale.helio(1.5 * AU_KM), 1.15 * r / Math.sin(Math.atan(Math.tan(DEFAULT_FOV * Math.PI / 360) * side / H)));
+  return Math.max(3.2 * scale.helio(far), 1.15 * r / Math.sin(Math.atan(Math.tan(DEFAULT_FOV * Math.PI / 360) * side / H)));
 }
 // On phones the clock covers the top of the screen and the information panel and time controls
 // the lower half, right where the focused body would be. The projection is shifted (a view offset,
@@ -394,20 +397,6 @@ function goOut() {
   // planet, as Escape does, left the two apart)
   view.setFocus(view.focus, disp, { dist: step[1], dir: null });
   hudDirty = true;
-}
-// the out chip names where it leads, and is invisible from the whole system on out
-let outShown = null;
-function paintOut() {
-  const step = outStep(), kind = step ? step[0] : '';
-  if (kind === outShown) return;
-  outShown = kind;
-  const btn = $('outBtn');
-  btn.classList.toggle('off', !step);
-  if (step) {
-    btn.querySelector('span').textContent = OUT_LABELS[kind];
-    btn.setAttribute('aria-label', 'Zoom out to ' + (kind === 'moons' ? 'Earth and the Moon' : 'the whole orbit'));
-  }
-  hudBoxes = null;
 }
 
 // The view of a body's neighbours: for a planet its moons, for a moon its planet's; 0 for the Sun
@@ -655,7 +644,6 @@ function frame(now) {
   computeDisplay();
   view.update(disp, drawnExtent(view.focus), maxDistance());
   if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
-  paintOut();
   const cardK = cardFade();
   applyShift(dt);
   // OrbitControls turns the camera with lookAt, which leaves the view matrix one orientation
@@ -672,11 +660,11 @@ function frame(now) {
     const v = bodies.views[def.name];
     const isMoon = def.parent && def.parent !== 'Sun';
     const tooFast = def.periodD && Math.abs(perFrame) / (def.periodD * 86400) > 0.1;
-    v.group.visible = !(isMoon && !state.show.moons) && !tooFast;
+    v.group.visible = shownBody(def.name) && !(isMoon && !state.show.moons) && !tooFast;
     v.tooFast = tooFast;
   }
   // display positions depend only on the time and the scale, so camera moves reuse the lines
-  orbits.update(snap, disp, origin, n => state.show.orbits && (state.show.moons || BY_NAME[n].parent === 'Sun'), orbitMapping, state.simMs + '/' + scale.s);
+  orbits.update(snap, disp, origin, n => state.show.orbits && shownBody(n) && (state.show.moons || BY_NAME[n].parent === 'Sun'), orbitMapping, state.simMs + '/' + scale.s);
   sunLight.position.set(-origin[0], -origin[1], -origin[2]);
 
   stars.setEpoch((snap.tt) / 365.25);
@@ -1802,15 +1790,11 @@ function wire() {
       case '8': stdView('pole'); break;
       case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
-      case 'Backspace': goOut(); break;
       case 'Escape':
-        // an open sheet first, then the settings, then back to the whole system
+        // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)
         if (openSheetEl()) { closeSheets(); break; }
         if (panel === 'settings') { setPanel(beforeSettings); break; }
-        camera.fov = DEFAULT_FOV; camera.updateProjectionMatrix();
-        select('Sun', false);
-        view.setFocus('Sun', disp, { dist: systemDistance(), dir: systemDir() });
-        break;
+        used = false; break;
       default: used = false;
     }
     if (used) { e.preventDefault(); hudDirty = true; }
@@ -1833,7 +1817,6 @@ function wire() {
   new ResizeObserver(() => { $('app').style.setProperty('--ctl-h', ctl.offsetHeight + 'px'); hudBoxes = null; }).observe(ctl);
   // and the part of the screen the panels leave free changes with them
   new ResizeObserver(() => { hudBoxes = null; wake(); }).observe($('info'));
-  $('outBtn').addEventListener('click', goOut);
   // the compact layout's rows are taller
   PHONE.addEventListener('change', evenPanes);
   // the panels stacked on each other, and the bodies heading the clock must keep clear of on phones

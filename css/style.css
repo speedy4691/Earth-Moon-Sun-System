@@ -338,7 +338,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sky-lbl.grid.alt { color: rgb(226 196 122 / 0.85); }
 .sky-lbl.grid.ecl { font: italic 400 12px/1 var(--serif); letter-spacing: 0.04em; color: rgb(242 166 90 / 0.95); }
 /* in the view from Earth, nothing of the 3D view's own */
-.earth-view #labels, .earth-view #card, .earth-view #outBtn { display: none; }
+.earth-view #labels, .earth-view #card { display: none; }
 @media (max-width: 959px) {
   .sky-note { white-space: normal; font-size: 14px; padding: 5px 8px; }
   .sky-when { font-size: 11px; }
