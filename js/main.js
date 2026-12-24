@@ -1772,7 +1772,7 @@ function paintSunKey() {
   $('sunKeyTitle').textContent = { 1: 'Sunlight now, W/m²', 2: 'Sunlight over the day, W/m² (24-hour average)', 3: 'Hours of daylight', 4: 'Shadow at noon, for 1 m tall' }[m];
   // the shadow's ticks sit where the Sun's height at noon gives those lengths (the scale is the height)
   const ticks = m === 1 ? even([0, 350, 700, 1050, 1400]) : m === 2 ? even([0, 150, 300, 450, 600]) : m === 3 ? even([0, 6, 12, 18, 24])
-    : [['Sun down', 0], ['2 m', Math.atan(1 / 2) / (Math.PI / 2)], ['1 m', 0.5], ['0.5 m', Math.atan(2) / (Math.PI / 2)], ['none', 1]];
+    : [['no Sun', 0], ['2 m', Math.atan(1 / 2) / (Math.PI / 2)], ['1 m', 0.5], ['0.5 m', Math.atan(2) / (Math.PI / 2)], ['none', 1]];
   $('sunKeyTicks').innerHTML = ticks.map(([x, f]) => `<span style="left:${(f * 100).toFixed(1)}%">${x}</span>`).join('');
   $('sunKeyNote').textContent = m <= 2 ? 'Sun ' + (+r).toFixed(3) + ' AU away: ' + S + ' W/m² facing it (top of the air)'
     : m === 3 ? 'Sunrise to sunset' + (state.show.refraction ? ', with the air’s bending (Refraction)' : '') + '. 24: the Sun never sets; 0: it never rises'

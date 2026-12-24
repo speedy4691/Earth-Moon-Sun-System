@@ -362,6 +362,13 @@ export class BodyViews {
         for (const l of v.lat.tropics) at(l, eps);
         for (const l of v.lat.polar) at(l, Math.PI / 2 - eps);
         v.lat.eq.visible = this.showEquator; for (const l of v.lat.tropics) l.visible = this.showTropics;
+        // over a sunlight map (its yellows and oranges) the equator and the tropics go black, to be seen
+        const dark = !!this.sunMap.value;
+        if (v.lat.dark !== dark) {
+          v.lat.dark = dark;
+          v.lat.eq.material.color.set(dark ? 0x000000 : 0xf2c75c); v.lat.eq.material.opacity = dark ? 0.85 : 0.95;
+          v.lat.tropics[0].material.color.set(dark ? 0x000000 : 0xe9d39a); v.lat.tropics[0].material.opacity = dark ? 0.9 : 0.8;
+        }
         for (const l of v.lat.polar) l.visible = this.showPolar;
       }
       if (v.atmo) { v.atmo.scale.copy(v.mesh.scale).multiplyScalar(1 + def.atmosphere.heightKm / def.shape[0]); v.atmo.visible = !(this.sunMap.value && v.clouds); }   // (no air glow over Earth's sunlight map)
