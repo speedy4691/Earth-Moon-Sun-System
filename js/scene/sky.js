@@ -16,7 +16,7 @@ import { toScene } from './scale.js';
 export const PLACES = {
   'Cape Town': { lat: -33.925, lon: 18.424, tz: 'Africa/Johannesburg' },
   Nairobi: { lat: -1.286, lon: 36.817, tz: 'Africa/Nairobi' },
-  Reno: { lat: 39.530, lon: -119.814, tz: 'America/Los_Angeles' },
+  Middlegate: { lat: 39.28778, lon: -118.02639, tz: 'America/Los_Angeles' },   // Middlegate, Nevada (US Route 50)
   // in Lofoten, north of the Arctic Circle: polar night around the December solstice, midnight Sun in June
   Sydalen: { lat: 68.2872, lon: 14.3387, tz: 'Europe/Oslo' },
   'San Juan Island': { lat: 48.5343, lon: -123.0171, tz: 'America/Los_Angeles' },   // Friday Harbor, Washington

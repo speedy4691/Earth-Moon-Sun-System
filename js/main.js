@@ -1054,7 +1054,7 @@ function wireSky() {
   });
   for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, e => pts.delete(e.pointerId));
   v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(110, Math.max(SKY_FOV_MIN, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
-  try { const p = localStorage.getItem('solarSystem.place'); if (PLACES[p]) sky.place = p; } catch {}
+  try { let p = localStorage.getItem('solarSystem.place'); if (p === 'Reno') p = 'Middlegate'; if (PLACES[p]) sky.place = p; } catch {}   // (Reno became Middlegate)
   setView('space');
 }
 
