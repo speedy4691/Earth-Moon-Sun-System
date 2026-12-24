@@ -746,7 +746,13 @@ const gridEls = new Map();   // the grids' labels, made as first needed
 // the pin on the 3D Earth is kept where the place is in both views; the sky is drawn in the second
 function renderSky() {
   sky.update(state.simMs, bodies.views.Moon.orient.quaternion);
-  sky.placePin(bodies.views.Earth.group.position, bodies.views.Earth.R);
+  if (state.view === 'space' && state.show.pin) {
+    // the bodies the pin's line can run to, as drawn: the Sun, the Moon, and the planets when shown
+    const aims = {}, add = (name, dir) => { const v = bodies.views[name]; if (v && v.group.visible && v.R) aims[name] = { dir, pos: v.group.position, R: v.R }; };
+    add('Sun', sky.sunDir); add('Moon', sky.moonDir);
+    for (const p of sky.planetInfo) add(p.name, p.dir);
+    sky.placePin(bodies.views.Earth.group.position, bodies.views.Earth.R, aims);
+  }
   sky.pin.visible = state.view === 'space' && state.show.pin && bodies.views.Earth.group.visible;
   if (state.view !== 'earth') return;
   const cr = renderer.domElement.getBoundingClientRect(), r = { x: 0, y: 0, w: cr.width, h: cr.height };

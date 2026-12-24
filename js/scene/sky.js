@@ -372,13 +372,33 @@ export class SkyView {
       .addScaledVector(this.west, -Math.cos(a) * Math.sin(z)).addScaledVector(this.zen, Math.sin(a)).normalize();
   }
 
-  /** place the pin on the drawn Earth (centre `c`, radius `R`, scene units) */
-  placePin(c, R) {
-    const o = this.observer, f = this.dir(0, this.facing);
+  /** the way the view from Earth looks (its centre), scene axes */
+  lookDir() { return this.dir(this.az === null ? this.followAlt() : this.alt, this.facing); }
+
+  /**
+   * Place the pin on the drawn Earth (centre `c`, radius `R`, scene units), its line pointing where the
+   * view from Earth looks. Space draws the distances to scale or not (the overview), so a real direction
+   * from Earth misses the drawn Moon (or Sun): when the view follows a body, or looks within a few
+   * degrees of one (a quarter of the field), the line runs to that body as drawn instead, ending at its
+   * edge. `bodies`: [{ dir (the real direction, scene axes), pos (drawn centre), R (drawn radius) }].
+   * Otherwise it points the real way, right for the stars.
+   */
+  placePin(c, R, bodies = {}) {
+    const o = this.observer, look = this.lookDir();
     const base = c.clone().addScaledVector(o, R), top = base.clone().addScaledVector(o, 0.3 * R);
     this.pinHead.position.copy(top); this.pinHead.scale.setScalar(0.07 * R);
     this.pinStem.geometry.setFromPoints([base, top]);
-    this.pinFace.geometry.setFromPoints([top, top.clone().addScaledVector(f, 0.7 * R)]);
+    let aim = this.az === null ? bodies[this.follow] : null;
+    if (!aim) {
+      let best = Math.cos(Math.max(3, this.fov * 0.25) * RAD);
+      for (const k in bodies) { const b = bodies[k], d = b.dir.dot(look); if (d > best) { best = d; aim = b; } }
+    }
+    let end;
+    if (aim) {
+      const v = aim.pos.clone().sub(top), len = v.length();
+      end = top.clone().addScaledVector(v.normalize(), Math.max(0.7 * R, len - aim.R));
+    } else end = top.clone().addScaledVector(look, 2 * R);
+    this.pinFace.geometry.setFromPoints([top, end]);
   }
 
   /** draw into the rectangle `r` (CSS pixels from the canvas's top left) */
