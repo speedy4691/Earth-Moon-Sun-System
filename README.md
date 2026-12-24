@@ -32,7 +32,7 @@ made or endorsed by the original author.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee and apogee (`js/scene/orbits.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
 - A sunlight map on Earth (Space): sunlight per square metre at the top of the air, now or averaged over 24 hours, with a key that shows the Sun's distance.
-- At the top of Show: Simple (everyday switches) or Advanced (all of them), and Mouse or Touchpad controls (touchpad: drag turns, two-finger swipe moves sideways, pinch zooms, Alt + drag rolls).
+- At the top of Show: Simple (everyday switches) or Advanced (all of them).
 - A Calendar choice: Gregorian (the default, for every date), Historical (Julian before 1582), Julian (a leap day every 4th year) or no leap days, to show how each drifts against the seasons; and Ctrl + Year steps of 1000 years for the precession of the equinoxes (far from today positions stay close, but clock times can be off by hours).
 - In the view from Earth: the Sun's and the Moon's paths for the day (hours marked), the analemma, and the Moon at the same time over four weeks; solar eclipses drawn with true sizes and a darkening sky.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
