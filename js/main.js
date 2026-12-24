@@ -1234,6 +1234,10 @@ function cardSway(cx, cy, W, H, dt, k) {
 // within a generous halo. Dots come before labels because a label sits beside its own body and can
 // cover another's: from the overview, Mercury's covers Earth. With `dotsOnly`, only a disc or dot
 // counts (over a label, which then means its own body unless a dot is right under the pointer).
+// zoom toward the cursor (view.js zoomBy): the body under it, where it is now, and adopting it
+view.bodyUnder = (cx, cy) => state.view === 'space' ? bodyAt(cx, cy) : null;
+view.bodyCentre = name => { const v = bodies.views[name]; return v && v.group.visible ? { p: v.group.position.clone(), R: v.R || drawnRadius(name) } : null; };
+view.onReach = name => { view.adopt(name, disp); select(name, false); };
 function bodyAt(cx, cy, dotsOnly = false) {
   const r = renderer.domElement.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
   let on = null, near = null, nearD = Infinity;

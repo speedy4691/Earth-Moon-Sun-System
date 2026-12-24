@@ -122,6 +122,15 @@ export class View {
       const n = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) / 100;
       if (!n) return;   // sideways only (a trackpad): no zoom, and a flight goes on
       this._yield();
+      // zoom toward the body under the cursor, chosen when the mouse stops and kept until it moves
+      // (the body slides toward the middle as the view closes in, and another one, say the Moon,
+      // could otherwise come under the cursor and take over)
+      const tNow = performance.now(), a0 = this._anchorAt;
+      if (!this._anchor || !a0 || Math.hypot(e.clientX - a0.x, e.clientY - a0.y) > 40) {
+        this._anchor = this._anchorFor(e.clientX, e.clientY);
+        this._anchorAt = { x: e.clientX, y: e.clientY };
+      }
+      this._anchorAt.t = tNow;
       if (e.ctrlKey && !ctrlHeld) { this.zoomBy(10 * n * step); return; }
       const now = performance.now(), dir = Math.sign(n);
       // the page may have been resting (no update() calls): the easing starts from this event
@@ -140,11 +149,60 @@ export class View {
     };
   }
 
+  /**
+   * Zoom toward the cursor. Over a body (or its label: bodyUnder, from main.js), a wheel turn keeps
+   * the body where it is on screen: the camera and its target both move toward its centre by the
+   * same factor, as in map and CAD programs. The point is the body's
+   * centre, followed as it moves, and the zoom stops just outside it; once it is a few dozen pixels
+   * across it becomes the body the view is on (onReach), so turning and Lock then go round it, and
+   * it slides to the middle as the zoom goes on. Off any body the zoom goes toward the middle (the
+   * selected body), as before: zooming toward empty space only drifted the view off. (Before, the zoom always went toward the target: with the Sun at the centre, Earth
+   * could never be approached, and each step shrank as the camera closed on the Sun.)
+   */
+  _anchorFor(cx, cy) {
+    const hit = this.bodyUnder && this.bodyUnder(cx, cy);
+    return hit ? { name: hit } : { name: null };   // off any body: toward the middle, as before
+  }
+
   /** move the camera nearer (x < 0) or farther by a factor e^x; update() keeps it within the limits */
   zoomBy(x) {
+    const c = this.camera, t = this.controls.target, a = this._anchor;
+    let f = Math.exp(x), A = a && a.p;
+    if (a && a.name) {
+      const b = this.bodyCentre && this.bodyCentre(a.name);
+      if (!b) { this._anchor = null; A = null; }
+      else {
+        A = b.p;
+        // not into the body: stop just above its surface
+        const dc = c.position.distanceTo(A), min = b.R * 1.08;
+        if (f < 1 && dc * f < min) { f = Math.min(1, min / dc); this.zoomLeft = 0; }
+        if (f < 1 && a.name !== this.focus && dc * f < b.R * 60 && this.onReach) {
+          this._zoomAbout(A, f);
+          this._anchor = { name: a.name };
+          this.onReach(a.name);
+          return;
+        }
+      }
+    }
+    if (!A) { _o.subVectors(c.position, t).multiplyScalar(f); c.position.copy(t).add(_o); return; }
+    // zooming in on the body the view is on: its centre also becomes what the view turns about, the
+    // target closing on it faster than the camera does, so the body slides smoothly to the middle
+    this._zoomAbout(A, f, a && a.name === this.focus && f < 1 ? f * f : f);
+  }
+  _zoomAbout(A, f, ft = f) {
     const c = this.camera, t = this.controls.target;
-    _o.subVectors(c.position, t).multiplyScalar(Math.exp(x));
-    c.position.copy(t).add(_o);
+    c.position.sub(A).multiplyScalar(f).add(A);
+    t.sub(A).multiplyScalar(ft).add(A);
+  }
+
+  /** make `name` the focus body (the origin) without moving the view at all */
+  adopt(name, disp) {
+    const o = disp[name], old = this.origin;
+    const shift = new THREE.Vector3(old[0] - o[0], old[1] - o[1], old[2] - o[2]);
+    this.camera.position.add(shift); this.controls.target.add(shift);
+    this.origin = o.slice();
+    this.focus = name;
+    this.tween = null;
   }
 
   /**
@@ -186,6 +244,7 @@ export class View {
     };
     this.dom.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch') return;
+      this._anchor = null;   // a pinch zooms about the middle (the cursor zoom is the wheel's)
       this.zoomLeft = 0;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       regroup();
