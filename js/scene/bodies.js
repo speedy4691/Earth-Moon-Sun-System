@@ -94,6 +94,8 @@ export class BodyViews {
     this.dayEdge = { value: 0.833 };
     // the sunlight map on Earth (shaders.js): 0 off, 1 now, 2 averaged over 24 hours
     this.sunMap = { value: 0 };
+    // for the map 5 (the year so far): mean W/m² since 1 January at latitudes −90°, −87° … 90° (main.js)
+    this.sunYear = { value: new Array(61).fill(0) };
     this.refraction = true;
     this.onChange = () => {};   // called when something finishes loading
     this.month = 0;             // of the simulated date, 1–12 (setMonth), for the monthly maps
@@ -169,7 +171,7 @@ export class BodyViews {
     const extinction = def.atmosphere && def.atmosphere.tauZenith;
     v.nightU = t.night ? { value: null } : null;
     v.pending = !!(t.map || t.night || t.clouds || t.rough);
-    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth', dayEdge: this.dayEdge, sunMap: def.name === 'Earth' ? this.sunMap : null });
+    patchBodyMaterial(mat, u, { blur: !!t.map, night: v.nightU, nightOn: this.shared.nightOn, bright: this.shared.bright, lunar: def.photometry === 'lunar', extinction, clearDay: def.name === 'Earth', dayEdge: this.dayEdge, sunMap: def.name === 'Earth' ? this.sunMap : null, sunYear: this.sunYear });
     v.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, ...seg), mat);
     v.mesh.userData.name = def.name;
     orient.add(v.mesh);

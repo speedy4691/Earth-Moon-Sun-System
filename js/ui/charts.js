@@ -52,6 +52,33 @@ function colour(x) {
   return 'rgb(255,242,158)';
 }
 
+/**
+ * Sunlight this year so far, for the map on the globe (Sunlight on Earth → This year so far): the mean
+ * W/m² from 1 January of `ms`'s year (UT) to that day, at latitudes −90°, −87° … 90°. Each year's
+ * daily values are worked out once (365 Sun positions) and kept as running sums.
+ */
+const yearCache = new Map();
+export function yearSoFar(ms) {
+  const d0 = new Date(ms), year = d0.getUTCFullYear();
+  let Y = yearCache.get(year);
+  if (!Y) {
+    const obs = new A.Observer(0, 0, 0), start = new Date(0); start.setUTCFullYear(year, 0, 1); start.setUTCHours(12, 0, 0, 0);
+    const n = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
+    const cum = [];
+    let run = new Float64Array(61);
+    for (let d = 0; d < n; d++) {
+      const e = A.Equator(A.Body.Sun, new Date(start.getTime() + d * 864e5), obs, true, true);
+      run = run.map((s, i) => s + daily(-90 + 3 * i, e.dec, e.dist));
+      cum.push(run);
+    }
+    Y = { start: start.getTime(), cum };
+    if (yearCache.size > 4) yearCache.clear();
+    yearCache.set(year, Y);
+  }
+  const day = Math.max(0, Math.min(Y.cum.length - 1, Math.floor((ms - Y.start + 12 * 36e5) / 864e5)));
+  return { days: day + 1, mean: Array.from(Y.cum[day], s => s / (day + 1)) };
+}
+
 export class SunlightChart {
   /**
    * `root`: the chart's box (index.html #chartSun); `getYear()`: the year on the clock; `onPick(ms)`:
