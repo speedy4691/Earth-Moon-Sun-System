@@ -11,7 +11,7 @@ import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
-import { SunlightChart, yearSoFar } from './ui/charts.js';
+import { SunlightChart } from './ui/charts.js';
 import { MESSIER } from './data/messier.js';
 import { CITIES } from './data/cities.js';
 import { NAMES as CON_NAMES, B1875_TO_J2000 } from './data/constellations.js';
@@ -1771,20 +1771,12 @@ function readUrl() {
 // ---------------------------------------------------------------- controls wiring
 // the sunlight map's key: its scale, and how far the Sun is (the solar constant scaled by 1/r²)
 let sunKeyText = '';
-let yearDay = '';
 function paintSunKey() {
   const on = state.sunMap > 0 && state.view === 'space';
   let text = '';
-  // the year so far (map 5): the globe's values, again when the clock's day changes
-  let ys = null;
-  if (on && state.sunMap === 5) {
-    const day = new Date(state.simMs).toISOString().slice(0, 10);
-    ys = yearSoFar(state.simMs);
-    if (day !== yearDay) { yearDay = day; bodies.sunYear.value = ys.mean; }
-  }
   if (on) {
     const p = snap.bodies.Earth.pos, r = Math.hypot(p[0], p[1], p[2]) / AU_KM;
-    text = state.sunMap + '|' + r.toFixed(4) + '|' + Math.round(1361 / (r * r)) + '|' + state.show.refraction + '|' + (ys ? ys.days : '');
+    text = state.sunMap + '|' + r.toFixed(4) + '|' + Math.round(1361 / (r * r)) + '|' + state.show.refraction;
   }
   if (text === sunKeyText) return;
   sunKeyText = text;
@@ -1792,13 +1784,12 @@ function paintSunKey() {
   if (!on) return;
   const [, r, S] = text.split('|');
   const m = state.sunMap, even = v => v.map((x, i) => [x, i / (v.length - 1)]);
-  $('sunKeyTitle').textContent = { 1: 'Sunlight now, W/m²', 2: 'Sunlight over the day, W/m² (24-hour average)', 3: 'Hours of daylight', 4: 'Shadow at noon, for 1 m tall', 5: 'Sunlight this year so far, W/m²' }[m];
+  $('sunKeyTitle').textContent = { 1: 'Sunlight now, W/m²', 2: 'Sunlight over the day, W/m² (24-hour average)', 3: 'Hours of daylight', 4: 'Shadow at noon, for 1 m tall' }[m];
   // the shadow's ticks sit where the Sun's height at noon gives those lengths (the scale is the height)
-  const ticks = m === 1 ? even([0, 350, 700, 1050, 1400]) : m === 2 ? even([0, 150, 300, 450, 600]) : m === 3 ? even([0, 6, 12, 18, 24]) : m === 5 ? even([0, 150, 300, 450])
+  const ticks = m === 1 ? even([0, 350, 700, 1050, 1400]) : m === 2 ? even([0, 150, 300, 450, 600]) : m === 3 ? even([0, 6, 12, 18, 24])
     : [['no Sun', 0], ['2 m', Math.atan(1 / 2) / (Math.PI / 2)], ['1 m', 0.5], ['0.5 m', Math.atan(2) / (Math.PI / 2)], ['none', 1]];
   $('sunKeyTicks').innerHTML = ticks.map(([x, f]) => `<span style="left:${(f * 100).toFixed(1)}%">${x}</span>`).join('');
   $('sunKeyNote').textContent = m <= 2 ? 'Sun ' + (+r).toFixed(3) + ' AU away: ' + S + ' W/m² facing it (top of the air)'
-    : m === 5 ? `The average since 1 January (${ys.days} day${ys.days > 1 ? 's' : ''}), top of the air. Step through the months: by 31 December the equator has had about 2½ times the poles’ share`
     : m === 3 ? 'Sunrise to sunset' + (state.show.refraction ? ', with the air’s bending (Refraction)' : '') + '. 24: the Sun never sets; 0: it never rises'
     : 'Overhead (no shadow) only between the tropics; darker: lower Sun, longer shadow';
 }
@@ -1839,7 +1830,7 @@ function restoreSettings() {
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
       if (CALENDARS.includes(v.calendar)) setCal(v.calendar);   // (the Julian and Historical choices are gone: Gregorian)
-      if ([0, 1, 3, 4, 5].includes(v.sunMap)) state.sunMap = v.sunMap;   // (2, the 24-hour average, is gone)
+      if ([0, 1, 3, 4].includes(v.sunMap)) state.sunMap = v.sunMap;   // (2, the 24-hour average, is gone)
       if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));

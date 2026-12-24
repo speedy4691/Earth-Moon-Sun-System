@@ -169,7 +169,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     sh.uniforms.uBright = opts.bright || { value: 0 };
     if (opts.night) { sh.uniforms.uNight = opts.night; sh.uniforms.uNightOn = opts.nightOn; }
     if (opts.clearDay) sh.uniforms.uDayEdge = opts.dayEdge;
-    if (opts.sunMap) { sh.uniforms.uSunMap = opts.sunMap; sh.uniforms.uYear = opts.sunYear; }
+    if (opts.sunMap) sh.uniforms.uSunMap = opts.sunMap;
     // The mesh's flat facets lie up to 5 km (Earth, 96 × 64 segments) inside the true surface, and
     // at a low Sun that moves a shadow computed there sideways by 5 km · cot(altitude): 30 km at 10°.
     // So the point is lifted back onto the ellipsoid per fragment. The mesh is a unit sphere
@@ -181,7 +181,7 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     if (opts.sunMap) sh.vertexShader = 'varying vec3 vPoleW;\n' + sh.vertexShader;
     let frag = VARYINGS + COMMON + 'uniform float uBlurU;\nuniform int uBlurN;\nuniform float uBright;\n' + (opts.clearDay ? 'uniform float uDayEdge;\n' : '');
     if (opts.night) frag += 'uniform sampler2D uNight;\nuniform float uNightOn;\n';
-    if (opts.sunMap) frag += 'uniform float uSunMap;\nuniform float uYear[61];\nvarying vec3 vPoleW;\n';
+    if (opts.sunMap) frag += 'uniform float uSunMap;\nvarying vec3 vPoleW;\n';
     let body = sh.fragmentShader;
     if (opts.blur) {
       // average the map over the longitude swept during one frame: what a camera with a
@@ -300,14 +300,6 @@ export function patchBodyMaterial(mat, u, opts = {}) {
       // degrees below the horizon (0.833° with refraction, 0 without), at its hour angle h0
       float ch = (cp * cd > 1e-6) ? clamp((-sin(uDayEdge * 0.0174533) - sp * sd) / (cp * cd), -1.0, 1.0) : (sp * sd > 0.0 ? -1.0 : 1.0);
       I = acos(ch) / 3.14159265 * 24.0; top = 24.0;
-    } else if (uSunMap > 4.5) {
-      // 5: sunlight this year so far: the mean since 1 January at this latitude (uYear, every 3°, from
-      // main.js), read between its two nearest values
-      float k = clamp((asin(sp) / 0.0174533 + 90.0) / 3.0, 0.0, 60.0);
-      int k0 = int(floor(k)); int k1 = min(k0 + 1, 60);
-      float a0 = 0.0, a1 = 0.0;
-      for (int j = 0; j < 61; j++) { if (j == k0) a0 = uYear[j]; if (j == k1) a1 = uYear[j]; }
-      I = mix(a0, a1, k - float(k0)); top = 450.0;
     } else {
       // 4: the Sun's height at noon (90° less the gap between latitude and declination), which sets
       // the length of a shadow at noon (1/tan of it); none overhead, none at all below the horizon

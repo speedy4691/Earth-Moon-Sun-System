@@ -34,7 +34,7 @@ made or endorsed by the original author.
 - City names on the 3D Earth: the largest city on each inhabited continent (UN World Urbanization Prospects 2025) and eight more chosen for the lessons (positions from Natural Earth, public domain; `js/data/cities.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
 - A Charts tab: Sunlight through the year, a latitude-by-month map built a month at a time, with each latitude's running total (`js/ui/charts.js`).
-- Sunlight on Earth (Space): hours of daylight, the shadow's length at noon, sunlight per square metre now, or averaged over the year so far, each with a key.
+- Sunlight on Earth (Space): hours of daylight, the shadow's length at noon, or sunlight per square metre now, each with a key.
 - Views → Sun fixed (F): the view turns with the Sun, so stepping through the months shows the day/night line tilting with the seasons from the same angle.
 - At the top of Show: Simple (everyday switches) or Advanced (all of them).
 - A Leap days switch (the calendar is Gregorian for every date; off: 365-day years, drifting against the seasons); and Ctrl + Year steps of 1000 years for the precession of the equinoxes (far from today positions stay close, but clock times can be off by hours).
