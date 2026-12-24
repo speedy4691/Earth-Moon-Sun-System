@@ -14,7 +14,7 @@ export const B1875_TO_J2000 = [
 // Sun passes through it (13 do, with Ophiuchus). Serpens is in two parts.
 export const NAMES = [
   ["Andromeda",3.81,38,0],
-  ["Antila",147.98,-33.25,0],
+  ["Antlia",147.98,-33.25,0],
   ["Apus",235.61,-76,0],
   ["Aquarius",339.31,-14.5,1],
   ["Aquila",294,-0.25,0],

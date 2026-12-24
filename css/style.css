@@ -661,3 +661,29 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .mini-seg button { flex: 1; padding: 6px 4px; background: none; border: 0; color: var(--text-3); font: 500 10px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
 .mini-seg button[aria-checked="true"] { background: var(--line); color: var(--text); }
 .settings.simple [data-adv] { display: none !important; }
+
+/* the cities' names on the 3D Earth (main.js paintCities) */
+#cityLbls { position: absolute; inset: 0; pointer-events: none; }
+.city-lbl { position: absolute; left: 0; top: 0; font: 500 10.5px/1 var(--mono); letter-spacing: 0.03em; color: rgb(255 238 200 / 0.92); text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; will-change: transform; }
+.city-lbl::before { content: ''; display: inline-block; width: 3px; height: 3px; margin: 0 4px 1px 0; border-radius: 50%; background: #ffd68a; vertical-align: middle; }
+.earth-view #cityLbls { display: none; }
+/* the search (/) */
+.search-btn { flex: none; width: 38px; padding: 0; display: grid; place-items: center; }
+.search-btn[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
+.search-box { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--ctl-h, 122px) + 70px); width: min(420px, calc(100vw - 24px)); background: var(--panel-solid); border: 1px solid var(--line-strong); z-index: 5; }
+.search-box[hidden] { display: none; }
+.search-box input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: 400 16px/1.2 var(--serif); outline: none; }
+.search-list { max-height: 300px; overflow-y: auto; }
+.search-list button { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 0; background: none; color: var(--text); font: 400 15px/1.2 var(--serif); text-align: left; cursor: pointer; }
+.search-list button small { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.search-list button.on, .search-list button:hover { background: var(--accent-soft); }
+.search-list .none { padding: 10px 12px; color: var(--text-3); font: italic 400 14px/1.2 var(--serif); }
+/* what the search found, in the sky */
+.search-mark { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.search-mark[hidden] { display: none; }
+.search-mark i { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border: 1.5px solid #ffd68a; border-radius: 50%; box-shadow: 0 0 6px rgb(0 0 0 / 0.6); }
+.search-mark span { position: absolute; left: 20px; top: -9px; font: 500 13px/1 var(--serif); color: #ffe2a6; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.search-mark button { position: absolute; left: 12px; top: 8px; pointer-events: auto; border: 0; background: rgb(0 0 0 / 0.45); color: #ffe2a6; font: 14px/1 sans-serif; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; padding: 0; }
+/* the Messier objects (Background → Messier objects) */
+.messier-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 10.5px/1 var(--mono); color: rgb(170 210 255 / 0.85); text-shadow: 0 1px 3px #000; white-space: nowrap; will-change: transform; }
+.messier-lbl::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 0 -4px; border: 1px solid rgb(170 210 255 / 0.8); border-radius: 50%; vertical-align: -1px; }

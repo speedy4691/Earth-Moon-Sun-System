@@ -30,6 +30,8 @@ made or endorsed by the original author.
 - Earth's day side lit nearly evenly up to a sharp edge where the Sun rises or sets (as almanacs count it), instead of a photograph's gradual fall-off (`clearDay` in `js/scene/shaders.js`); a day/night line on the same edge (orange, off by default), equator (gold), tropics (dashed) and polar circles (dashed blue), toggled in the settings (`js/scene/bodies.js`).
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee and apogee (`js/scene/orbits.js`).
+- A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
+- City names on the 3D Earth, more as you zoom in (Natural Earth populated places, public domain; `js/data/cities.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
 - A sunlight map on Earth (Space): sunlight per square metre at the top of the air, now or averaged over 24 hours, with a key that shows the Sun's distance.
 - Views → Sun fixed (F): the view turns with the Sun, so stepping through the months shows the day/night line tilting with the seasons from the same angle.
@@ -68,7 +70,8 @@ Then open http://localhost:8000/.
 - [three.js](https://threejs.org) (MIT)
 - Positions compared by the original author with JPL Horizons; rotation from IAU models; ΔT from USNO/IERS
 - Stars: Yale Bright Star Catalogue, 5th ed. (via CDS)
-- Constellation lines: [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-clause; licence in `js/data/LICENSE-d3-celestial.txt`)
+- Constellation lines, star names and Messier objects: [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-clause; licence in `js/data/LICENSE-d3-celestial.txt`)
+- City names: [Natural Earth](https://www.naturalearthdata.com/) populated places (public domain)
 - Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine's table
 - Milky Way: NASA/GSFC Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (Hipparcos-2, Tycho-2, Gaia DR2: ESA/Gaia/DPAC)
 - Earth: NASA Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory), with sea ice from the NSIDC Sea Ice Index (G02135, version 4)

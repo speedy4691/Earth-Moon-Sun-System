@@ -365,6 +365,25 @@ export class SkyView {
   /** a direction in the scene for a unit vector in J2000 equatorial axes (the stars') */
   sceneOfJ2000(x, y, z) { return sceneOf({ x, y, z }); }
 
+  /**
+   * Places on Earth at the time `ms`: a function of latitude and longitude (°) giving the direction
+   * from Earth's centre in the scene (for the cities' names on the 3D Earth). Earth turned by the
+   * sidereal time (true of date), then the equator of date to J2000 (precession and nutation), as the
+   * observer of this view is placed. Geocentric, near enough for a label.
+   */
+  earthFixed(ms) {
+    const t = A.MakeTime(new Date(ms)), gst = A.SiderealTime(t) * 15 * RAD, R = A.Rotation_EQD_EQJ(t);
+    return (lat, lon) => {
+      const f = lat * RAD, l = lon * RAD + gst;
+      return sceneOf(A.RotateVector(R, new A.Vector(Math.cos(f) * Math.cos(l), Math.cos(f) * Math.sin(l), Math.sin(f), t)));
+    };
+  }
+
+  /** altitude and azimuth (degrees) of a direction in the scene, at this place and time */
+  altAz(v) {
+    return { alt: Math.asin(Math.max(-1, Math.min(1, v.dot(this.zen)))) / RAD, az: ((Math.atan2(-v.dot(this.west), v.dot(this.north)) / RAD) % 360 + 360) % 360 };
+  }
+
   /** a direction in the scene for altitude and azimuth (degrees) */
   dir(alt, az) {
     const a = alt * RAD, z = az * RAD;

@@ -12,7 +12,7 @@
 <body>
 <div id="app">
   <div id="stage" aria-label="3D view of the Sun, Earth and Moon. Hold the scroll wheel to turn the view, drag to move it, right-drag to roll it, scroll to zoom." role="img"></div>
-  <div id="labels"><div class="hover-ring" id="hoverRing"></div></div>
+  <div id="labels"><div class="hover-ring" id="hoverRing"></div><div id="cityLbls"></div></div>
   <!-- the view from Earth, over the whole screen when chosen (sky.js draws the sky into the canvas
        underneath; this layer takes the drags and holds the compass points' and bodies' names) -->
   <div class="sky-view" id="skyView" hidden role="img" aria-label="The sky from the chosen place. Drag to look around, scroll or pinch to zoom.">
@@ -21,6 +21,9 @@
     <div id="gridLbls"></div>
     <div id="starLbls"></div>
     <div id="pathLbls"></div>
+    <div id="messierLbls"></div>
+    <!-- what the search found: a ring round it and its name (× clears it) -->
+    <div class="search-mark" id="searchMark" hidden><i></i><span id="searchMarkName"></span><button type="button" id="searchMarkClear" aria-label="Clear the search">×</button></div>
     <span class="sky-lbl body" id="skyMoonLbl">Moon</span><span class="sky-lbl body" id="skySunLbl">Sun</span>
     <span class="sky-lbl planet" data-planet="Mercury">Mercury</span><span class="sky-lbl planet" data-planet="Venus">Venus</span><span class="sky-lbl planet" data-planet="Mars">Mars</span><span class="sky-lbl planet" data-planet="Jupiter">Jupiter</span><span class="sky-lbl planet" data-planet="Saturn">Saturn</span><span class="sky-lbl planet" data-planet="Uranus">Uranus</span><span class="sky-lbl planet" data-planet="Neptune">Neptune</span>
   </div>
@@ -56,6 +59,11 @@
   <svg class="axes" id="axes" viewBox="-50 -50 100 100" data-hud aria-hidden="true"></svg>
   <div class="viewbar unplaced" id="viewbar" data-hud>
     <!-- the place: one button naming it, opening the list above it; Follow Moon beside it -->
+    <!-- the search (/): stars, constellations and Messier objects; the view from Earth turns to the choice -->
+    <div class="search-box" id="searchBox" hidden role="dialog" aria-label="Find in the sky">
+      <input type="search" id="searchIn" placeholder="Star, constellation or Messier (M31)…" autocomplete="off" spellcheck="false" aria-controls="searchList">
+      <div class="search-list" id="searchList" role="listbox"></div>
+    </div>
     <div class="viewbar-row" id="placeRow" hidden>
       <div class="place-pick">
         <button type="button" class="btn" id="placeBtn" aria-haspopup="true" aria-expanded="false" aria-controls="placeMenu" title="Choose the place"><span class="kicker">Location</span> <b id="placeName">Cape Town</b></button>
@@ -67,6 +75,7 @@
           <button type="button" role="radio" data-place="San Juan Island">San Juan Island, USA <small>49° N</small></button>
         </div>
       </div>
+      <button type="button" class="btn search-btn" id="searchBtn" aria-haspopup="true" aria-expanded="false" title="Find a star, constellation or Messier object (/)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.3 10.3 14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
       <div class="follow-pair"><button type="button" class="btn" id="skyFollow" aria-pressed="true" title="Turn to the Moon and follow it"><span class="fw">Follow </span>Moon</button><button type="button" class="btn" id="skyFollowSun" aria-pressed="false" title="Turn to the Sun and follow it"><span class="fw">Follow </span>Sun</button></div>
     </div>
     <!-- events to jump to (almanac.js): filled by main.js for the view shown -->
@@ -136,6 +145,7 @@
           <button type="button" class="check" role="checkbox" data-toggle="equator" aria-checked="true">Equator<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="tropics" aria-checked="true">Tropics<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="polar" aria-checked="true">Polar circles<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="cityNames" aria-checked="true" title="The names of the world's big cities, more of them the closer you are">City names<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="cities" data-adv aria-checked="true">Cities<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="pin" data-adv aria-checked="true" title="The gold pin marking the place chosen for From Earth">From Earth pin<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="refraction" data-adv aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
@@ -198,6 +208,7 @@
           <button type="button" class="check" role="checkbox" data-toggle="figures" aria-checked="true">Constellation lines<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Constellation boundaries<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="starNames" aria-checked="true" data-in="earth">Star names<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="messier" data-in="earth" data-adv aria-checked="false" title="The 110 Messier objects (star clusters, nebulae, galaxies), marked with their numbers">Messier objects<i></i></button>
           <!-- how many stars are named: the major ones, all those with names, or also the ten brightest of
                each constellation (by Bayer letter) -->
           <div class="star-level" data-in="earth" data-adv>
@@ -307,6 +318,8 @@
       <li><b>Paths.</b> In <b>From Earth</b>, Show’s Paths draw: <b>Sun today</b> and <b>Moon today</b>, each one’s path across the sky through the day, with a dot and the clock time at each hour (lower and shorter in winter, higher and longer in summer; the Moon’s shifts from night to night); the <b>Analemma</b>, the Sun at this clock time on every day of a year, a tall figure of eight: its height is the seasons, its width the year’s uneven days (Earth’s tilt and its elliptical orbit); and <b>Moon, 4 weeks</b>, the Moon at this clock time on each of the next 28 days, each dot dated: it moves about 12° east a day, against the stars, and rises about 50 minutes later each day, so at a fixed time it steps across the sky and back.</li>
       <li><b>Solar eclipses from Earth.</b> When the Moon passes in front of the Sun it shows as a dark disc against it, and the sky darkens with how much of the Sun is covered: hardly at all until most of it is gone, then quickly, to a deep blue with the brighter stars out at totality. As the Moon comes within 12° of the Sun, both shrink to their true sizes whatever the size slider says, so the eclipse is as large, as long and as total as it really is.</li>
       <li><b>The Moon’s night side.</b> In <b>From Earth</b>, the slider under Sky chooses whether the Moon’s unlit part is drawn: <b>Hidden</b> leaves only the sunlit part, the rest painted the colour of the sky, as you see it (it still covers the stars and the Milky Way behind it, as the real Moon does, so at night it shows as a starless patch, here about 20 times its real size); <b>Shown</b> draws the whole disc, the night side dim, to show where the rest of the Moon is.</li>
+      <li><b>Find in the sky.</b> In <b>From Earth</b>, the magnifier beside Location (or <kbd>/</kbd> in either view) finds a star by name, any of the 88 constellations, or a Messier object by its number (M31), common name (Orion Nebula) or NGC number. Choose one (or press <kbd>Enter</kbd>) and the view turns to it, zoomed to suit, with a gold ring and its name; × clears it. Below the horizon, the view turns to where it is and says so: step the time on until it rises. <b>Messier objects</b> (Background, Advanced) marks all 110 with their numbers.</li>
+      <li><b>City names.</b> In <b>Space</b>, <b>City names</b> (Show → On Earth) names the world's big cities on the globe: the largest when Earth is small on screen, more as you zoom in.</li>
       <li><b>Star names.</b> In <b>From Earth</b>, <b>Star names</b> (under Background in Show) labels the stars above the horizon, and its slider chooses how many: <b>Major</b>, the named stars brighter than magnitude 2 (and Polaris); <b>Named</b>, all the stars with names; <b>Top 10</b>, also the rest of the ten brightest stars of each constellation, by their Greek (Bayer) letter or Flamsteed number. Brighter stars are labelled first, and a name that would overlap one already shown is left out. Names from d3-celestial (Olaf Frohn).</li>
       <li><b>Refraction.</b> Near the horizon the air bends light downward around the Earth, lifting what we see by about half a degree, and sunrise and sunset are counted from the Sun’s top edge, a quarter of a degree above its centre. Together they make the day several minutes longer than geometry alone, and carry the sunlit side 0.833° (about 90 km) past the half of Earth facing the Sun, which is why on a solstice the edge of day sits just outside the polar circle. <b>Refraction</b> under Show turns both off: the day/night edge, the sunrise and sunset times, and the Sun, Moon and planets in the sky then use the geometric horizon and the Sun’s centre, and the edge falls exactly on the polar circle at a solstice.</li>
       <li><b>Equator and tropics.</b> In <b>Space</b>, Show’s <b>Equator</b> draws Earth’s equator in gold and <b>Tropics</b> the Tropics of Cancer and Capricorn, dashed: the latitudes where the Sun stands overhead at the June and December solstices, equal to the tilt of Earth’s axis for the date on the clock (23.44° now); <b>Polar circles</b> the Arctic and Antarctic Circles, dashed pale blue, at 90° less that tilt (66.56° now), beyond which the Sun stays up, or down, for a whole day at the solstices.</li>
@@ -382,7 +395,7 @@
       <ul>
         <li>Ephemerides: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> (Don Cross, MIT): VSOP87, Brown’s lunar theory (Improved Lunar Ephemeris), compared with <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener">JPL Horizons</a>.</li>
         <li>Rotation: IAU WGCCRE 2015 (Archinal et al. 2018), for the moons via NASA NAIF’s pck00011 kernel. ΔT: US Naval Observatory and IERS.</li>
-        <li>Constellation lines: d3-celestial (Olaf Frohn, BSD licence). Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine.</li>
+        <li>Constellation lines, star names and the Messier objects: d3-celestial (Olaf Frohn, BSD licence). City names: Natural Earth (public domain). Constellation boundaries: Delporte (1930) for the IAU, from Roman (1987, CDS VI/42) through Astronomy Engine.</li>
           <li>Physics of the picture: lunar–Lambert photometry (McEwen 1991); Danjon’s rule for Earth’s shadow.</li>
         <li>Stars: Yale Bright Star Catalogue, 5th ed. (Hoffleit &amp; Warren, via CDS). Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, from Hipparcos-2, Tycho-2 and Gaia DR2 (ESA/Gaia/DPAC).</li>
         <li>Earth’s clouds and night lights: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, used unchanged from the original site), based on NASA data.</li>

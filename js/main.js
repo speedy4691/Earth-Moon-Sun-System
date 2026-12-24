@@ -11,6 +11,9 @@ import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
+import { MESSIER } from './data/messier.js';
+import { CITIES } from './data/cities.js';
+import { NAMES as CON_NAMES, B1875_TO_J2000 } from './data/constellations.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
 import { SunGlare } from './scene/glare.js';
@@ -44,7 +47,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -705,6 +708,7 @@ function frame(now) {
   }
   screenPos = labels.update(camera, W, H, labelled, cardBox ? [...hudBoxes, cardBox] : hudBoxes, state.selected);
   paintMarks(W, H);
+  paintCities(W, H);
   updateHover();
   // the selected body's spin axis, once the body is big enough on screen for it to mean anything
   const sp = screenPos.find(p => p.name === state.selected);
@@ -790,6 +794,8 @@ function renderSky() {
     el.style.opacity = Math.min(1, p.seen * 1.4);
   }
   paintStarNames(r);
+  paintMessier(r);
+  paintSearchMark(r);
   paintPathLabels(put);
   // clicked, the Moon's label also gives its phase and how much of it is lit
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
@@ -1012,6 +1018,150 @@ function paintStarNames(r) {
   });
 }
 
+// The cities' names on the 3D Earth (Show → On Earth → City names): the most prominent first, more
+// of them as Earth grows on screen, only on the side facing the camera, and none over another.
+const cityEls = [];
+const CITY_STEPS = [[70, 0], [160, 1], [320, 3], [700, 6], [Infinity, 9]];   // Earth's radius on screen (px) → largest scale rank shown
+function paintCities(W, H) {
+  const e = screenPos.find(p => p.name === 'Earth'), ev = bodies.views.Earth;
+  const on = state.show.cityNames && state.view === 'space' && e && e.onScreen && ev.group.visible && e.rpx > CITY_STEPS[0][0] * 0.5;
+  if (!on) { for (const el of cityEls) if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+  const rank = (CITY_STEPS.find(s => e.rpx < s[0]) || [0, 9])[1];
+  const at = sky.earthFixed(state.simMs), placed = [], c = ev.group.position, R = ev.R;
+  const p = new THREE.Vector3(), toCam = new THREE.Vector3();
+  CITIES.forEach(([name, , lat, lon, r], i) => {
+    let el = cityEls[i], show = false, x = 0, y = 0;
+    if (r <= rank && e.rpx >= CITY_STEPS[0][0] * (r ? 1 : 0.5)) {
+      const d = at(lat, lon);
+      p.copy(c).addScaledVector(d, R * 1.003);
+      toCam.subVectors(camera.position, p);
+      if (toCam.dot(d) > 0.08 * toCam.length()) {   // facing the camera, not on the very edge
+        const q = p.clone().project(camera);
+        x = (q.x + 1) / 2 * W; y = (1 - q.y) / 2 * H;
+        if (q.z < 1 && x > 0 && x < W && y > 0 && y < H) {
+          const w = name.length * 6.6 + 10, b = { l: x - 4, r: x + w, t: y - 7, b: y + 7 };
+          if (!placed.some(q => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t)) { placed.push(b); show = true; }
+        }
+      }
+    }
+    if (!show) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+    if (!el) { el = cityEls[i] = document.createElement('span'); el.className = 'city-lbl'; el.textContent = name; $('cityLbls').append(el); }
+    el.style.display = '';
+    el.style.transform = `translate(${(x - 3.5).toFixed(1)}px, ${(y - 5).toFixed(1)}px)`;
+  });
+}
+
+// The Messier objects in the view from Earth (Background → Messier objects): a small ring and the
+// number, for those above the horizon and on screen
+const R1 = Math.PI / 180;
+const j2000Dir = (ra, dec) => sky.sceneOfJ2000(Math.cos(dec * R1) * Math.cos(ra * R1), Math.cos(dec * R1) * Math.sin(ra * R1), Math.sin(dec * R1));
+const messierDirs = MESSIER.map(m => j2000Dir(m[5], m[6]));
+const messierEls = [];
+function paintMessier(r) {
+  const on = state.show.messier;
+  MESSIER.forEach((m, i) => {
+    let el = messierEls[i], show = false, x = 0, y = 0;
+    if (on && messierDirs[i].dot(sky.zen) > 0.01) {
+      const p = sky.project(messierDirs[i], r);
+      if (p && p[0] > 0 && p[0] < r.w && p[1] > 0 && p[1] < r.h) { x = p[0]; y = p[1]; show = true; }
+    }
+    if (!show) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+    if (!el) { el = messierEls[i] = document.createElement('span'); el.className = 'messier-lbl'; el.textContent = m[0]; el.title = [m[1], m[3]].filter(Boolean).join(', '); $('messierLbls').append(el); }
+    el.style.display = '';
+    el.style.transform = `translate(${(x - 0.5).toFixed(1)}px, ${(y - 5).toFixed(1)}px)`;
+  });
+}
+
+// The search (/ or the magnifier in From Earth): stars (by name), the 88 constellations and the
+// Messier objects (by number, common name or NGC number). The choice turns the view from Earth to it,
+// zoomed to suit, and rings it; below the horizon, it turns to where it is and says so.
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const SEARCH = [
+  ...STAR_NAMES.map(([level, mag, , , label, con], i) => ({ name: label, sub: 'star' + (con ? ' in ' + con : ''), keys: [fold(label)], kind: 'star', i, rank: level * 10 + mag })),
+  ...CON_NAMES.map(([n, ra, dec]) => ({ name: n, sub: 'constellation', keys: [fold(n)], kind: 'constellation', ra, dec, rank: -5 })),
+  ...MESSIER.map(([id, alt, desig, kind, mag, ra, dec], i) => ({ name: alt ? `${id} · ${alt}` : id, sub: kind, keys: [fold(id), fold(id.replace('M', 'M ')), fold('messier ' + id.slice(1)), alt && fold(alt), desig && fold(desig), desig && fold(desig.replace(' ', ''))].filter(Boolean), kind: 'messier', i, rank: mag || 9 })),
+];
+let searchHits = [], searchSel = 0, searchTarget = null;
+function openSearch(open) {
+  $('searchBox').hidden = !open;
+  $('searchBtn').setAttribute('aria-expanded', open);
+  if (open) {
+    if (state.view !== 'earth') setView('earth');
+    $('searchIn').value = ''; runSearch(); $('searchIn').focus();
+  }
+}
+function runSearch() {
+  const q = fold($('searchIn').value), list = $('searchList');
+  list.innerHTML = '';
+  if (!q) { searchHits = []; return; }
+  const score = e => {
+    let best = 0;
+    for (const k of e.keys) {
+      if (k === q) best = Math.max(best, 4);
+      else if (k.startsWith(q)) best = Math.max(best, 3);
+      else if (k.split(' ').some(w => w.startsWith(q))) best = Math.max(best, 2);
+      else if (q.length > 2 && k.includes(q)) best = Math.max(best, 1);
+    }
+    return best;
+  };
+  searchHits = SEARCH.map(e => ({ e, s: score(e) })).filter(h => h.s).sort((a, b) => b.s - a.s || a.e.rank - b.e.rank).slice(0, 8).map(h => h.e);
+  searchSel = 0;
+  if (!searchHits.length) { list.innerHTML = '<div class="none">Nothing by that name</div>'; return; }
+  searchHits.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'option'); b.className = i === 0 ? 'on' : '';
+    b.innerHTML = `<span></span><small></small>`;
+    b.firstChild.textContent = e.name; b.lastChild.textContent = e.sub;
+    b.addEventListener('click', () => chooseSearch(e));
+    list.append(b);
+  });
+}
+function searchDir(e) {
+  if (e.kind === 'star') { starDirsAt(); return starDirs[e.i].clone(); }
+  if (e.kind === 'messier') return messierDirs[e.i].clone();
+  // a constellation's label point, of 1875 like its borders
+  const a = e.ra * R1, d = e.dec * R1, v = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+  const j = B1875_TO_J2000.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  return sky.sceneOfJ2000(j[0], j[1], j[2]);
+}
+function chooseSearch(e) {
+  openSearch(false);
+  const dir = searchDir(e), h = sky.altAz(dir);
+  searchTarget = { e, dir };
+  $('searchMarkName').textContent = e.name;
+  sky.az = h.az; sky.alt = Math.min(85, Math.max(-15, h.alt > 0 ? h.alt : 5));
+  sky.fov = e.kind === 'constellation' ? 60 : e.kind === 'star' ? 40 : 15;
+  $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false);
+  if (h.alt < 0) toast(`${e.name} is below the horizon from ${sky.place} now — turned to where it is`);
+  paintSky(); wake();
+}
+$('searchBtn').addEventListener('click', () => openSearch($('searchBox').hidden));
+$('searchIn').addEventListener('input', runSearch);
+$('searchIn').addEventListener('keydown', e => {
+  const items = [...$('searchList').querySelectorAll('button')];
+  if (e.key === 'Escape') { e.preventDefault(); openSearch(false); return; }
+  if (e.key === 'Enter') { e.preventDefault(); if (searchHits[searchSel]) chooseSearch(searchHits[searchSel]); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!items.length) return;
+    searchSel = (searchSel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((b, i) => b.classList.toggle('on', i === searchSel));
+    items[searchSel].scrollIntoView({ block: 'nearest' });
+  }
+});
+document.addEventListener('pointerdown', e => {
+  if (!$('searchBox').hidden && !e.target.closest('#searchBox, #searchBtn')) openSearch(false);
+});
+$('searchMarkClear').addEventListener('click', () => { searchTarget = null; wake(); });
+function paintSearchMark(r) {
+  const m = $('searchMark');
+  if (!searchTarget) { m.hidden = true; return; }
+  const d = searchTarget.e.kind === 'star' ? starDirs[searchTarget.e.i] : searchTarget.dir;
+  const p = d.dot(sky.zen) > -0.02 && sky.project(d, r);
+  m.hidden = !(p && p[0] > -20 && p[0] < r.w + 20 && p[1] > -20 && p[1] < r.h + 20);
+  if (!m.hidden) m.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
+}
+
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
@@ -1021,6 +1171,7 @@ function setView(v) {
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
   openEvents(false);
+  if (!earth) openSearch(false);
   hudDirty = true;
   paintSky();
 }
@@ -1819,6 +1970,7 @@ function wire() {
       case 'r': case 'R': setReverse(state.dir > 0); break;
       case 'h': case 'H': hud.toggle(true); break;
       case 'v': case 'V': setView(state.view === 'space' ? 'earth' : 'space'); break;
+      case '/': openSearch(true); break;
       case 'n': case 'N': setTime(Date.now()); break;
       case 'e': case 'E': openEvents($('evPanel').hidden); break;
       // the standard views, numbered as SolidWorks numbers them (Ctrl+1–7 there; plain digits here)
