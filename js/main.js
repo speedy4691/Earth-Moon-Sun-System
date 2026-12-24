@@ -1826,7 +1826,7 @@ function restoreSettings() {
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
       if (CALENDARS.includes(v.calendar)) setCal(v.calendar);   // (the Julian and Historical choices are gone: Gregorian)
-      if ([0, 1, 2, 3, 4].includes(v.sunMap)) state.sunMap = v.sunMap;
+      if ([0, 1, 3, 4].includes(v.sunMap)) state.sunMap = v.sunMap;   // (2, the 24-hour average, is gone)
       if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
