@@ -11,6 +11,7 @@ import { Stars, Backdrop } from './scene/stars.js';
 import { SkyView, PLACES, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
+import { SunlightChart } from './ui/charts.js';
 import { MESSIER } from './data/messier.js';
 import { CITIES } from './data/cities.js';
 import { NAMES as CON_NAMES, B1875_TO_J2000 } from './data/constellations.js';
@@ -1185,6 +1186,8 @@ function paintSearchMark(r) {
   if (!m.hidden) m.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
 }
 
+// the Charts tab's first chart (js/ui/charts.js): its year is the clock's; a click on a month sets the clock
+var sunChart = new SunlightChart($('chartSun'), () => civil(new Date(state.simMs), true).y, ms => setTime(ms));
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
@@ -1673,7 +1676,7 @@ function paintList() {
 // ---------------------------------------------------------------- sheets, toasts, links
 // The guide: its button opens it and closes it again, as do a click or
 // tap outside it and Esc. The button is lit while its sheet is open.
-const SHEET_BTN = { guide: 'guideBtn' };
+const SHEET_BTN = { guide: 'guideBtn', charts: 'chartsBtn' };
 const openSheetEl = () => document.querySelector('.sheet:not([hidden])');
 function paintSheetBtns() { for (const [id, btn] of Object.entries(SHEET_BTN)) $(btn).setAttribute('aria-expanded', !$(id).hidden); }
 // On phones and upright tablets the bodies panel folds while a sheet is open, whether it shows the
@@ -1693,6 +1696,7 @@ function openSheet(id) {
   paintSheetBtns(); $(id).querySelector('[data-close]').focus();
 }
 function closeSheets({ keepPanel = false } = {}) {
+  if (sunChart) sunChart.close();   // (var: may run before it is made)
   for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
   paintSheetBtns();
   const u = unfoldAfterSheet;
@@ -1957,6 +1961,7 @@ function wire() {
   window.addEventListener('pointerdown', e => { if (whenOpen && !e.target.closest('#whenForm, #whenBtn')) setWhenOpen(false); }, true);
   $('badge').addEventListener('click', () => { openSheet('guide'); $('guideAccuracy').open = true; $('guideAccuracy').scrollIntoView({ block: 'start' }); });
   $('guideBtn').addEventListener('click', () => $('guide').hidden ? openSheet('guide') : closeSheets());
+  $('chartsBtn').addEventListener('click', () => { if ($('charts').hidden) { openSheet('charts'); sunChart.open(); } else closeSheets(); });
   // a press outside the open sheet closes it (its own button toggles it instead)
   document.addEventListener('pointerdown', e => {
     const s = openSheetEl();
