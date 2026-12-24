@@ -1760,16 +1760,22 @@ function paintSunKey() {
   let text = '';
   if (on) {
     const p = snap.bodies.Earth.pos, r = Math.hypot(p[0], p[1], p[2]) / AU_KM;
-    text = state.sunMap + '|' + r.toFixed(4) + '|' + Math.round(1361 / (r * r));
+    text = state.sunMap + '|' + r.toFixed(4) + '|' + Math.round(1361 / (r * r)) + '|' + state.show.refraction;
   }
   if (text === sunKeyText) return;
   sunKeyText = text;
   $('sunKey').hidden = !on;
   if (!on) return;
   const [, r, S] = text.split('|');
-  $('sunKeyTitle').textContent = state.sunMap === 1 ? 'Sunlight now, W/m²' : 'Sunlight, 24-hour average, W/m²';
-  $('sunKeyTicks').innerHTML = (state.sunMap === 1 ? [0, 350, 700, 1050, 1400] : [0, 150, 300, 450, 600]).map(x => '<span>' + x + '</span>').join('');
-  $('sunKeyNote').textContent = 'Sun ' + (+r).toFixed(3) + ' AU away: ' + S + ' W/m² facing it (top of the air)';
+  const m = state.sunMap, even = v => v.map((x, i) => [x, i / (v.length - 1)]);
+  $('sunKeyTitle').textContent = { 1: 'Sunlight now, W/m²', 2: 'Sunlight over the day, W/m² (24-hour average)', 3: 'Hours of daylight', 4: 'Shadow at noon, for 1 m tall' }[m];
+  // the shadow's ticks sit where the Sun's height at noon gives those lengths (the scale is the height)
+  const ticks = m === 1 ? even([0, 350, 700, 1050, 1400]) : m === 2 ? even([0, 150, 300, 450, 600]) : m === 3 ? even([0, 6, 12, 18, 24])
+    : [['Sun down', 0], ['2 m', Math.atan(1 / 2) / (Math.PI / 2)], ['1 m', 0.5], ['0.5 m', Math.atan(2) / (Math.PI / 2)], ['none', 1]];
+  $('sunKeyTicks').innerHTML = ticks.map(([x, f]) => `<span style="left:${(f * 100).toFixed(1)}%">${x}</span>`).join('');
+  $('sunKeyNote').textContent = m <= 2 ? 'Sun ' + (+r).toFixed(3) + ' AU away: ' + S + ' W/m² facing it (top of the air)'
+    : m === 3 ? 'Sunrise to sunset' + (state.show.refraction ? ', with the air’s bending (Refraction)' : '') + '. 24: the Sun never sets; 0: it never rises'
+    : 'Overhead (no shadow) only between the tropics; darker: lower Sun, longer shadow';
 }
 function paintToggles() {
   wake();
@@ -1808,7 +1814,7 @@ function restoreSettings() {
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
       if (CALENDARS.includes(v.calendar)) setCal(v.calendar);   // (the Julian and Historical choices are gone: Gregorian)
-      if ([0, 1, 2].includes(v.sunMap)) state.sunMap = v.sunMap;
+      if ([0, 1, 2, 3, 4].includes(v.sunMap)) state.sunMap = v.sunMap;
       if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));

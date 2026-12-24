@@ -648,11 +648,13 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 }
 
 /* the sunlight map's colour key (same stops as the shader in shaders.js) */
-.sun-key { position: absolute; left: 24px; top: 196px; width: 230px; padding: 9px 12px 8px; background: var(--panel); border: 1px solid var(--line); font: 400 11px/1.35 var(--mono); color: var(--text-2); pointer-events: none; }
+.sun-key { position: absolute; left: 24px; top: 196px; width: 250px; padding: 9px 12px 8px; background: var(--panel); border: 1px solid var(--line); font: 400 11px/1.35 var(--mono); color: var(--text-2); pointer-events: none; }
 .sun-key[hidden] { display: none; }
 .sun-key-title { font: 400 15px/1.2 var(--serif); color: var(--text); margin-bottom: 6px; }
 .sun-key-bar { height: 10px; background: linear-gradient(90deg, rgb(13 8 46) 0%, rgb(140 26 115) 33%, rgb(242 107 26) 66%, rgb(255 242 158) 100%); }
-.sun-key-ticks { display: flex; justify-content: space-between; margin-top: 3px; }
+.sun-key-ticks { position: relative; height: 13px; margin: 3px 4px 0; }
+.sun-key-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.sun-key-ticks span:first-child { transform: none; margin-left: -4px; } .sun-key-ticks span:last-child { transform: translateX(-100%); margin-left: 4px; }
 .sun-key-note { margin-top: 5px; color: var(--text-3); }
 
 /* the Show panel's top row: Simple / Advanced, and Mouse / Touchpad (main.js) */

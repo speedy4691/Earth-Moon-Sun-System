@@ -273,9 +273,10 @@ export function patchBodyMaterial(mat, u, opts = {}) {
 #include <opaque_fragment>`);
     }
     if (opts.sunMap) {
-      // The sunlight map (Earth, for teaching; settings): sunlight arriving at the top of the
-      // atmosphere, W/m², as a colour scale over the map. uSunMap 1: now, S·cos(zenith angle);
-      // 2: averaged over 24 hours at this latitude on this date (the standard daily-insolation formula:
+      // The sunlight map (Earth, for teaching; settings), as a colour scale over the map. uSunMap 1:
+      // sunlight arriving at the top of the atmosphere now, W/m², S·cos(zenith angle); 3: hours of
+      // daylight; 4: the Sun's height at noon (a shadow's length at noon); 2: sunlight averaged over
+      // 24 hours at this latitude on this date (the standard daily-insolation formula:
       // Q = S/π · (h0·sinφ·sinδ + cosφ·cosδ·sin h0), h0 the Sun's hour angle at sunset). S is the solar
       // constant, 1361 W/m², scaled by (1 AU / Earth's distance)², so January's perihelion shows
       // about 7% more than July's aphelion. Same scale for both: 0 to 1400 W/m² (now), 0 to 600 (24 h).
@@ -285,14 +286,25 @@ export function patchBodyMaterial(mat, u, opts = {}) {
     float S = 1361.0 / (r * r);
     vec3 nW = normalize((vec4(normalize(nonPerturbedNormal), 0.0) * viewMatrix).xyz);   // local vertical (ellipsoid), world
     float I, top;
+    // sin and cos of the latitude (geodetic: the ellipsoid's normal) and of the Sun's declination
+    float sd = dot(normalize(uSunRel), vPoleW), sp = clamp(dot(nW, vPoleW), -1.0, 1.0);
+    float cd = sqrt(max(1.0 - sd * sd, 0.0)), cp = sqrt(max(1.0 - sp * sp, 0.0));
     if (uSunMap < 1.5) {
       I = S * max(dot(nW, normalize(uSunRel - omP)), 0.0); top = 1400.0;
-    } else {
-      float sd = dot(normalize(uSunRel), vPoleW), sp = clamp(dot(nW, vPoleW), -1.0, 1.0);
-      float cd = sqrt(max(1.0 - sd * sd, 0.0)), cp = sqrt(max(1.0 - sp * sp, 0.0));
+    } else if (uSunMap < 2.5) {
       float ch = (cp * cd > 1e-6) ? clamp(-(sp * sd) / (cp * cd), -1.0, 1.0) : (sp * sd > 0.0 ? -1.0 : 1.0);
       float h0 = acos(ch);
       I = S / 3.14159265 * (h0 * sp * sd + cp * cd * sin(h0)); top = 600.0;
+    } else if (uSunMap < 3.5) {
+      // 3: hours of daylight, sunrise to sunset as on the day/night line: the Sun's centre uDayEdge
+      // degrees below the horizon (0.833° with refraction, 0 without), at its hour angle h0
+      float ch = (cp * cd > 1e-6) ? clamp((-sin(uDayEdge * 0.0174533) - sp * sd) / (cp * cd), -1.0, 1.0) : (sp * sd > 0.0 ? -1.0 : 1.0);
+      I = acos(ch) / 3.14159265 * 24.0; top = 24.0;
+    } else {
+      // 4: the Sun's height at noon (90° less the gap between latitude and declination), which sets
+      // the length of a shadow at noon (1/tan of it); none overhead, none at all below the horizon
+      float gap = abs(asin(sp) - asin(sd));
+      I = max(0.0, 1.5707963 - gap); top = 1.5707963;
     }
     float x = clamp(I / top, 0.0, 1.0);
     // dark purple through red and orange to pale yellow (an "inferno"-like scale: brighter = more)
