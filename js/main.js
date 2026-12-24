@@ -643,6 +643,7 @@ function frame(now) {
   }
   computeDisplay();
   view.update(disp, drawnExtent(view.focus), maxDistance());
+  sunFixStep();
   if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
   const cardK = cardFade();
   applyShift(dt);
@@ -872,6 +873,35 @@ camera.updateProjectionMatrix = function () {
   camera.projectionMatrix.makeOrthographic(left, left + width, top, top - height, camera.near, d * 2000);
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 };
+// Sun fixed: the view turns with the direction to the Sun (from the Sun's own view, with the direction
+// to Earth), so as time steps through the months the body keeps the same side toward the Sun on
+// screen, and the day/night line can be watched tilting with the seasons. Each frame the camera,
+// its target and its up turn by the rotation that takes last frame's Sun direction to this one's
+// (about the ecliptic pole, as the body goes round). It needs Lock (the camera riding with the body).
+let sunFix = false, sunFixDir = null, sunFixFocus = null;
+function sunFixRef() {
+  const f = view.focus, a = f === 'Sun' ? disp.Earth : disp.Sun, b = disp[f];
+  return new THREE.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]).normalize();
+}
+function sunFixStep() {
+  if (!sunFix || state.view !== 'space') { sunFixDir = null; return; }
+  const d = sunFixRef();
+  if (sunFixDir && sunFixFocus === view.focus && !view.tween) {
+    const q = new THREE.Quaternion().setFromUnitVectors(sunFixDir, d);
+    if (1 - Math.abs(q.w) > 1e-15) {
+      camera.position.applyQuaternion(q); view.controls.target.applyQuaternion(q); camera.up.applyQuaternion(q);
+      camera.lookAt(view.controls.target);
+    }
+  }
+  sunFixDir = d; sunFixFocus = view.focus;
+}
+function setSunFix(on) {
+  sunFix = on; sunFixDir = null;
+  $('sunFixBtn').setAttribute('aria-pressed', on);
+  if (on && !view.lock) { view.lock = true; view.glide(); paintToggles(); }
+  toast(on ? 'Sun fixed: the view now turns with the Sun' : 'Sun fixed off: the view stays turned to the stars');
+  wake();
+}
 function setOrtho(on) {
   ortho = on;
   $('orthoBtn').setAttribute('aria-pressed', on);
@@ -1016,6 +1046,7 @@ function wireSky() {
   $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
+  $('sunFixBtn').addEventListener('click', () => setSunFix(!sunFix));
   paintAxes();
   $('viewsBtn').addEventListener('click', () => { const open = $('viewsList').hidden; $('viewsList').hidden = !open; $('viewsBtn').setAttribute('aria-expanded', open); });
   $('evPanel').addEventListener('click', e => {
@@ -1654,7 +1685,7 @@ function wire() {
   for (const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
     const k = b.dataset.toggle;
     // re-locking brings the camera back onto the body it drifted away from
-    if (k === 'lock') { view.lock = !view.lock; if (view.lock) view.glide(); }
+    if (k === 'lock') { view.lock = !view.lock; if (view.lock) view.glide(); else if (sunFix) setSunFix(false); }
     else state.show[k] = !state.show[k];
     if (k === 'moons') paintList();
     paintToggles();
@@ -1794,6 +1825,7 @@ function wire() {
       case '7': stdView('iso'); break;
       case '8': stdView('pole'); break;
       case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
+      case 'f': case 'F': if (state.view === 'space') setSunFix(!sunFix); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Escape':
         // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)
