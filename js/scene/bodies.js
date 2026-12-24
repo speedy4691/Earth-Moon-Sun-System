@@ -269,7 +269,7 @@ export class BodyViews {
     if (t.rough) this.setRough(v);
     if (t.night) this.tex(t.night, true, tx => { v.nightU.value = tx; });
     if (t.clouds) this.tex(t.clouds, false, tx => {
-      v.clouds.material.alphaMap = tx; v.clouds.material.needsUpdate = true; v.cloudsIn = true; v.clouds.visible = !this.sunMap.value;
+      v.clouds.material.alphaMap = tx; v.clouds.material.needsUpdate = true; v.cloudsIn = true; v.clouds.visible = this.showClouds !== false && !this.sunMap.value;
     });
   }
 
@@ -350,7 +350,7 @@ export class BodyViews {
         this.axis.scale.setScalar(def.shape[2] * k);
       }
       if (!v.u) continue;   // the Sun
-      if (v.clouds) { v.clouds.scale.copy(v.mesh.scale).multiplyScalar(1.002); v.clouds.visible = !!v.cloudsIn && !this.sunMap.value; }
+      if (v.clouds) { v.clouds.scale.copy(v.mesh.scale).multiplyScalar(1.002); v.clouds.visible = !!v.cloudsIn && this.showClouds !== false && !this.sunMap.value; }
       if (v.lat) {
         v.lat.group.scale.copy(v.mesh.scale).multiplyScalar(1.004);
         // mean obliquity of the date (IAU 2006, enough here: it changes by under 0.01° a century)

@@ -49,7 +49,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -660,7 +660,7 @@ function frame(now) {
   const origin = view.origin;
   // simulated time per rendered frame, for rotation blur and to hide bodies that would strobe
   const perFrame = rate() * frameDt;
-  bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator; bodies.refraction = state.show.refraction;
+  bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator; bodies.showClouds = state.show.clouds; bodies.refraction = state.show.refraction;
   bodies.update(snap, disp, origin, scale, perFrame);
   paintSunKey();
   for (const def of BODIES) {

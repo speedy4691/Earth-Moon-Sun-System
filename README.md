@@ -31,6 +31,7 @@ made or endorsed by the original author.
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee and apogee (`js/scene/orbits.js`).
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
+- A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
 - Names on the 3D Moon: seas, craters and mountains, and landing sites (`js/data/moon-features.js`; IAU names, positions approximate to about half a degree), more as you zoom in.
 - City names on the 3D Earth: the largest city on each inhabited continent (UN World Urbanization Prospects 2025) and eight more chosen for the lessons (positions from Natural Earth, public domain; `js/data/cities.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
