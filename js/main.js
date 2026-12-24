@@ -889,7 +889,8 @@ function paintAxes() {
   if (state.view !== 'space') { svg.style.display = 'none'; return; }
   svg.style.display = '';
   const A = frameAxes(), inv = camera.quaternion.clone().invert();
-  const lbl = { X: 'X · equinox', Y: 'Y', Z: 'Z · north' };
+  const small = svg.clientWidth < 100;   // the phone's small indicator: letters only
+  const lbl = small ? { X: 'X', Y: 'Y', Z: 'Z' } : { X: 'X · equinox', Y: 'Y', Z: 'Z · north' };
   const ax = ['X', 'Y', 'Z'].map(k => { const v = A[k].clone().applyQuaternion(inv); return { k, x: v.x * 30, y: -v.y * 30, z: v.z }; }).sort((a, b) => a.z - b.z);
   // an axis pointing at the viewer (or away) is a dot (or a ring), its name beside it, out of the way
   let side = 0;

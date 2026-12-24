@@ -282,9 +282,14 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .axes text { font: 500 7.5px/1 var(--mono); letter-spacing: 0.04em; dominant-baseline: middle; text-anchor: middle; }
 .axes .cap { font: 500 7px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; fill: var(--text-3); text-anchor: middle; }
 @media (max-width: 700px) {
-  /* bottom left, just above the time controls (--ctl-h: their height, main.js), the Views list above it */
-  .axes { left: 18px; bottom: calc(var(--ctl-h, 122px) + 18px); width: 120px; height: 120px; }
-  .views-box { left: 12px; bottom: calc(var(--ctl-h, 122px) + 142px); width: 140px; z-index: 2; }
+  /* small, bottom left, just above the time controls (--ctl-h: their height, main.js); Views bottom right */
+  .axes { left: 14px; bottom: calc(var(--ctl-h, 122px) + 20px); width: 64px; height: 64px; }
+  .axes text { font-size: 15px; }
+  .views-box { left: auto; right: 12px; bottom: calc(var(--ctl-h, 122px) + 20px); width: auto; align-items: flex-end; z-index: 2; }
+  .views-btn { width: auto; padding: 6px 9px; font-size: 10px; }
+  .views-btn::after { float: none; margin-left: 6px; }
+  .views-list { min-width: 130px; }
+  .views-list button kbd { display: none; }   /* (no keyboard on a phone) */
 }
 /* the events panel, over the bar */
 .evpanel { background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 6px 4px; overflow-y: auto; overscroll-behavior: contain; }
