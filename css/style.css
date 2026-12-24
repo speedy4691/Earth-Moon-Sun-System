@@ -697,11 +697,17 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 /* Charts (js/ui/charts.js) */
 #charts { width: min(760px, calc(100% - 32px)); }
 .chart-wrap { position: relative; }
-.chart-box canvas { display: block; width: 100%; height: clamp(220px, 42vh, 340px); }
+.chart-box canvas { display: block; width: 100%; height: clamp(170px, 30vh, 250px); touch-action: none; }
 .chart-tip { position: absolute; left: 0; top: 0; padding: 4px 7px; background: var(--panel-solid); border: 1px solid var(--line-strong); font: 400 11px/1.2 var(--mono); color: var(--text); pointer-events: none; white-space: nowrap; }
 .chart-tip[hidden] { display: none; }
-.chart-controls { display: flex; gap: 6px; margin: 10px 0 6px; flex-wrap: wrap; }
+.chart-controls { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+.chart-months { display: flex; gap: 3px; margin-top: 6px; }
+.chart-months button { flex: 1; padding: 3px 0; border: 1px solid var(--line); background: none; color: var(--text-3); font: 500 11px/1 var(--mono); cursor: default; }
+.chart-months button.on { background: var(--accent-soft); color: var(--text); cursor: pointer; }
+.chart-months button.last { border-color: var(--accent); }
 .chart-controls .btn { flex: 1 1 auto; }
-.sheet .chart-status { font: 400 13px/1.45 var(--mono); color: var(--text); min-height: 2.9em; margin: 4px 0; }
+.sheet .chart-status { font: 400 12.5px/1.4 var(--mono); color: var(--text); min-height: 2.8em; margin: 2px 0 0; }
+#charts .lead { font-size: 15px; margin-bottom: 6px; }
+#charts h2 { margin-bottom: 6px; }
 .sheet .chart-note { font-size: 13px; color: var(--text-3); }
-@media (max-width: 600px) { .chart-box canvas { height: 280px; } }
+@media (max-width: 600px) { .chart-box canvas { height: 220px; } }
