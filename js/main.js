@@ -14,6 +14,7 @@ import { STAR_NAMES } from './data/star-names.js';
 import { SunlightChart } from './ui/charts.js';
 import { MESSIER } from './data/messier.js';
 import { CITIES } from './data/cities.js';
+import { MOON_FEATURES } from './data/moon-features.js';
 import { NAMES as CON_NAMES, B1875_TO_J2000 } from './data/constellations.js';
 import { View } from './scene/view.js';
 import { Labels } from './scene/labels.js';
@@ -48,7 +49,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -711,6 +712,7 @@ function frame(now) {
   screenPos = labels.update(camera, W, H, labelled, cardBox ? [...hudBoxes, cardBox] : hudBoxes, state.selected);
   paintMarks(W, H);
   paintCities(W, H);
+  paintMoonNames(W, H);
   paintMessierSpace(W, H);
   updateHover();
   // the selected body's spin axis, once the body is big enough on screen for it to mean anything
@@ -1054,6 +1056,44 @@ function paintCities(W, H) {
   });
 }
 
+// Names on the 3D Moon (Show → On the Moon): seas, craters and mountains, and the landing sites;
+// more of them as the Moon grows on screen, only on the side facing the camera, none over another
+// (seas and the first tier first)
+const moonEls = [];
+const MOON_TIER_PX = [55, 140, 280];   // the Moon's radius on screen for each tier
+const MOON_ORDER = MOON_FEATURES.map((f, i) => i).sort((a, b) => MOON_FEATURES[a][4] - MOON_FEATURES[b][4]);
+const _mp = new THREE.Vector3(), _md2 = new THREE.Vector3(), _mc = new THREE.Vector3();
+function paintMoonNames(W, H) {
+  const m = screenPos.find(p => p.name === 'Moon'), mv = bodies.views.Moon;
+  const on = (state.show.moonNames || state.show.moonSites) && state.view === 'space' && m && m.onScreen && mv.group.visible && m.rpx > MOON_TIER_PX[0];
+  if (!on) { for (const el of moonEls) if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+  const placed = [], c = mv.group.position, R = mv.R, q = mv.orient.quaternion;
+  for (const i of MOON_ORDER) {
+    const [name, kind, lat, lon, tier] = MOON_FEATURES[i];
+    let el = moonEls[i], show = false, x = 0, y = 0, w = 0;
+    if ((kind === 'site' ? state.show.moonSites : state.show.moonNames) && m.rpx > MOON_TIER_PX[tier]) {
+      // body-fixed: x towards 0° longitude, y to the north pole, east = y × x
+      const f = lat * R1, l = lon * R1;
+      _md2.set(Math.cos(f) * Math.cos(l), Math.sin(f), -Math.cos(f) * Math.sin(l)).applyQuaternion(q);
+      _mp.copy(c).addScaledVector(_md2, R * 1.002);
+      _mc.subVectors(camera.position, _mp);
+      if (_mc.dot(_md2) > 0.12 * _mc.length()) {
+        const s = _mp.project(camera);
+        x = (s.x + 1) / 2 * W; y = (1 - s.y) / 2 * H;
+        if (s.z < 1 && x > 0 && x < W && y > 0 && y < H) {
+          w = name.length * (kind === 'mare' ? 6.2 : 6.6) + 10;
+          const b = kind === 'mare' ? { l: x - w / 2, r: x + w / 2, t: y - 7, b: y + 7 } : { l: x - 4, r: x + w, t: y - 7, b: y + 7 };
+          if (!placed.some(o => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t)) { placed.push(b); show = true; }
+        }
+      }
+    }
+    if (!show) { if (el && el.style.display !== 'none') el.style.display = 'none'; continue; }
+    if (!el) { el = moonEls[i] = document.createElement('span'); el.className = 'moon-lbl ' + kind; el.textContent = name; $('moonLbls').append(el); }
+    el.style.display = '';
+    el.style.transform = kind === 'mare' ? `translate(${x.toFixed(1)}px, ${(y - 5).toFixed(1)}px) translateX(-50%)` : `translate(${(x - 3.5).toFixed(1)}px, ${(y - 5).toFixed(1)}px)`;
+  }
+}
+
 // The Messier objects in the view from Earth (Background → Messier objects): a small ring and the
 // number, for those above the horizon and on screen
 const R1 = Math.PI / 180;
@@ -1061,10 +1101,17 @@ const j2000Dir = (ra, dec) => sky.sceneOfJ2000(Math.cos(dec * R1) * Math.cos(ra 
 const messierDirs = MESSIER.map(m => j2000Dir(m[5], m[6]));
 // In Space they sit on the starry backdrop, which turns with the camera but never moves with it.
 const messierEls = [], messierSpaceEls = [];
+const MESSIER_ORDER = MESSIER.map((m, i) => i).sort((a, b) => (MESSIER[a][4] || 9) - (MESSIER[b][4] || 9));
 function paintMessierWith(els, box, on, at) {
-  MESSIER.forEach((m, i) => {
+  const placed = [];   // brightest first; one whose label would cover another's is left out
+  MESSIER_ORDER.forEach(i => {
+    const m = MESSIER[i];
     let el = els[i];
-    const p = on && at(messierDirs[i]);
+    let p = on && at(messierDirs[i]);
+    if (p) {
+      const b = { l: p[0] - 5, r: p[0] + m[0].length * 6.6 + 4, t: p[1] - 7, b: p[1] + 7 };
+      if (placed.some(o => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t)) p = null; else placed.push(b);
+    }
     if (!p) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
     if (!el) { el = els[i] = document.createElement('span'); el.className = 'messier-lbl'; el.textContent = m[0]; el.title = [m[1], m[3]].filter(Boolean).join(', '); $(box).append(el); }
     el.style.display = '';
