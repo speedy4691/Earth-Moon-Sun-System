@@ -36,7 +36,7 @@ made or endorsed by the original author.
 - A sunlight map on Earth (Space): sunlight per square metre at the top of the air, now or averaged over 24 hours, with a key that shows the Sun's distance.
 - Views → Sun fixed (F): the view turns with the Sun, so stepping through the months shows the day/night line tilting with the seasons from the same angle.
 - At the top of Show: Simple (everyday switches) or Advanced (all of them).
-- A Calendar choice: Gregorian (the default, for every date), Historical (Julian before 1582), Julian (a leap day every 4th year) or no leap days, to show how each drifts against the seasons; and Ctrl + Year steps of 1000 years for the precession of the equinoxes (far from today positions stay close, but clock times can be off by hours).
+- A Leap days switch (the calendar is Gregorian for every date; off: 365-day years, drifting against the seasons); and Ctrl + Year steps of 1000 years for the precession of the equinoxes (far from today positions stay close, but clock times can be off by hours).
 - In the view from Earth: the Sun's and the Moon's paths for the day (hours marked), the analemma, and the Moon at the same time over four weeks; solar eclipses drawn with true sizes and a darkening sky.
 - No list of bodies: they are chosen by clicking them. The view switch sits over the time controls.
   In the view from Earth, clicking the Moon shows its phase.

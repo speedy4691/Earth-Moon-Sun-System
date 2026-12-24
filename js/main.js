@@ -552,8 +552,9 @@ function nlDate(ms) {
 }
 function nlMs(y, m, d, tod) { const a = nlStart(); return unclk(a.w + ((y - a.y) * 365 + NL_CUM[m - 1] + d - 1) * DAY_MS + tod); }
 const leapOff = () => state.calendar === 'none';
-// the calendar the clock uses (settings): 'greg', 'hist' (Julian before 1582), 'jul', or 'none' (no leap days)
-const CALENDARS = ['greg', 'hist', 'jul', 'none'], REFORM_MS = Date.UTC(1582, 9, 15);
+// the calendar the clock uses (Show → Calendar → Leap days): 'greg' (Gregorian, every date), or 'none' (no leap days).
+// (ui/format.js can also do Julian and Julian-before-1582; those choices are not offered now)
+const CALENDARS = ['greg', 'none'], REFORM_MS = Date.UTC(1582, 9, 15);
 function setCal(c) {
   // the no-leap calendar counts from the year shown on the real (Gregorian) calendar
   state.calendar = c; setCalendar(c === 'none' ? 'greg' : c);
@@ -1778,7 +1779,7 @@ function paintToggles() {
     b.setAttribute('aria-checked', on);
   }
   for (const b of document.querySelectorAll('[data-info]')) b.setAttribute('aria-checked', b.dataset.info === state.info);
-  for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-checked', b.dataset.cal === state.calendar);
+  for (const b of document.querySelectorAll('[data-leap]')) b.setAttribute('aria-checked', state.calendar !== 'none');
   for (const b of document.querySelectorAll('[data-sunmap]')) b.setAttribute('aria-checked', +b.dataset.sunmap === state.sunMap);
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', b.dataset.mode === state.mode);
   $('settings').classList.toggle('simple', state.mode === 'simple');
@@ -1806,7 +1807,7 @@ function restoreSettings() {
       if (Number.isFinite(v.scale)) setScale(v.scale, false);
       if (Number.isFinite(v.night)) setNightLight(v.night);
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
-      if (CALENDARS.includes(v.calendar)) setCal(v.calendar);
+      if (CALENDARS.includes(v.calendar)) setCal(v.calendar);   // (the Julian and Historical choices are gone: Gregorian)
       if ([0, 1, 2].includes(v.sunMap)) state.sunMap = v.sunMap;
       if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
@@ -1867,7 +1868,7 @@ function wire() {
     paintToggles();
   });
   // Body info: a change starts afresh, the panel folded (or not shown)
-  for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { setCal(b.dataset.cal); paintToggles(); });
+  for (const b of document.querySelectorAll('[data-leap]')) b.addEventListener('click', () => { setCal(state.calendar === 'none' ? 'greg' : 'none'); paintToggles(); });
   for (const b of document.querySelectorAll('[data-sunmap]')) b.addEventListener('click', () => { state.sunMap = +b.dataset.sunmap; paintToggles(); wake(); });
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { state.mode = b.dataset.mode; paintToggles(); });
   for (const b of document.querySelectorAll('[data-info]')) b.addEventListener('click', () => {
