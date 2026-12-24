@@ -19,6 +19,7 @@ export const PLACES = {
   Reno: { lat: 39.530, lon: -119.814, tz: 'America/Los_Angeles' },
   // in Lofoten, north of the Arctic Circle: polar night around the December solstice, midnight Sun in June
   Sydalen: { lat: 68.2872, lon: 14.3387, tz: 'Europe/Oslo' },
+  'San Juan Island': { lat: 48.5343, lon: -123.0171, tz: 'America/Los_Angeles' },   // Friday Harbor, Washington
 };
 // the planets, as points of their own colour, sized by brightness (magnitude), with their names
 export const PLANETS = [['Mercury', '#d6cfc4'], ['Venus', '#fff3d6'], ['Mars', '#ff9a66'], ['Jupiter', '#f3e2c0'],

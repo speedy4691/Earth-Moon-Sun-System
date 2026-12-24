@@ -21,7 +21,7 @@ made or endorsed by the original author.
 - The official constellation boundaries, the constellations' stick figures and their names are drawn on
   the sky, the boundaries on the Sun's path in gold. Each can be switched off in the settings.
 - In the overview, Earth's and the Moon's orbits are drawn more elliptical (`SPREAD` in `js/scene/scale.js`).
-- A switch at the top shows the sky from Cape Town, Nairobi, Reno or Sydalen (Norway, 68° N) over the whole screen, with a pin
+- A switch at the top shows the sky from Cape Town, Nairobi, Reno, San Juan Island (Washington) or Sydalen (Norway, 68° N) over the whole screen, with a pin
   on the 3D Earth for the place, the planets in that sky, and 15° celestial and horizon grids and the ecliptic
   (`js/scene/sky.js`). The settings list changes with the view.
 - Events to jump to (`js/astro/almanac.js`): in the sky from a city, the next (or, with time running backward, the last) sunrise, solar noon, sunset and solar midnight, and the same for the Moon; in space, the last and next Moon phases, lunar perigee and apogee, equinoxes, solstices, and Earth's perihelion and aphelion, and lunar, total solar and annular solar eclipses. The Sun, Moon and planets in the sky view are lifted by atmospheric refraction.
