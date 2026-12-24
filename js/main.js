@@ -1022,7 +1022,7 @@ function paintStarNames(r) {
 // The cities' names on the 3D Earth (Show → On Earth → City names): only on the side facing the
 // camera, and none over another, the largest first
 const cityEls = [];
-// (a fixed list of fifteen, js/data/cities.js, shown once Earth is big enough on screen to hold them)
+// (a fixed list of six, one a continent, js/data/cities.js, shown once Earth is big enough on screen)
 const CITY_MIN_PX = 60;   // Earth's radius on screen
 function paintCities(W, H) {
   const e = screenPos.find(p => p.name === 'Earth'), ev = bodies.views.Earth;

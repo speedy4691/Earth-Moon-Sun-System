@@ -31,7 +31,7 @@ made or endorsed by the original author.
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee and apogee (`js/scene/orbits.js`).
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
-- City names on the 3D Earth: the ten largest northern and five largest southern cities (UN World Urbanization Prospects 2025; positions from Natural Earth, public domain; `js/data/cities.js`).
+- City names on the 3D Earth: the largest city on each inhabited continent (UN World Urbanization Prospects 2025; positions from Natural Earth, public domain; `js/data/cities.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).
 - A sunlight map on Earth (Space): sunlight per square metre at the top of the air, now or averaged over 24 hours, with a key that shows the Sun's distance.
 - Views → Sun fixed (F): the view turns with the Sun, so stepping through the months shows the day/night line tilting with the seasons from the same angle.
