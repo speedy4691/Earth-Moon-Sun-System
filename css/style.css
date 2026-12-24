@@ -276,15 +276,15 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .views-list button.ortho { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 8px; }
 .views-list button.ortho[aria-pressed="true"] { color: var(--accent-text); }
 .views-list button.ortho[aria-pressed="true"] span::after { content: ' ✓'; }
-/* the axis indicator: bottom left, or on phones under the settings tabs */
+/* the axis indicator: bottom left (on phones, above the time controls) */
 .axes { position: absolute; left: 24px; bottom: 18px; width: 150px; height: 150px; pointer-events: none; overflow: visible; }
 .axes line { stroke-width: 1.6; stroke-linecap: round; }
 .axes text { font: 500 7.5px/1 var(--mono); letter-spacing: 0.04em; dominant-baseline: middle; text-anchor: middle; }
 .axes .cap { font: 500 7px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; fill: var(--text-3); text-anchor: middle; }
 @media (max-width: 700px) {
-  .axes { left: 30px; bottom: auto; top: 186px; width: 120px; height: 120px; }
-  .views-box { left: 12px; bottom: auto; top: 146px; width: 140px; flex-direction: column; z-index: 2; }
-  .views-btn::after { content: '▾'; } .views-btn[aria-expanded="true"]::after { content: '▴'; }
+  /* bottom left, just above the time controls (--ctl-h: their height, main.js), the Views list above it */
+  .axes { left: 18px; bottom: calc(var(--ctl-h, 122px) + 18px); width: 120px; height: 120px; }
+  .views-box { left: 12px; bottom: calc(var(--ctl-h, 122px) + 142px); width: 140px; z-index: 2; }
 }
 /* the events panel, over the bar */
 .evpanel { background: var(--panel-solid); border: 1px solid var(--line-strong); padding: 6px 4px; overflow-y: auto; overscroll-behavior: contain; }
