@@ -690,3 +690,6 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 /* the Messier objects (Background → Messier objects) */
 .messier-lbl { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 10.5px/1 var(--mono); color: rgb(170 210 255 / 0.85); text-shadow: 0 1px 3px #000; white-space: nowrap; will-change: transform; }
 .messier-lbl::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 0 -4px; border: 1px solid rgb(170 210 255 / 0.8); border-radius: 50%; vertical-align: -1px; }
+
+/* the Sun & Moon size slider, above the sections in From Earth */
+.set-free { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
