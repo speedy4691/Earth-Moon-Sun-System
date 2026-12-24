@@ -19,11 +19,11 @@ made or endorsed by the original author.
 - The pop-up descriptions of the bodies are switched off (`info` in `state`, `js/main.js`).
 - The bright stars are drawn larger and the Milky Way brighter (`js/scene/stars.js`).
 - The official constellation boundaries, the constellations' stick figures and their names are drawn on
-  the sky, the boundaries on the Sun's path in gold. Each can be switched off in the settings.
+  the sky, the boundaries on the Sun's path in gold. Each can be switched off under Show (the eye tab).
 - In the overview, Earth's and the Moon's orbits are drawn more elliptical (`SPREAD` in `js/scene/scale.js`).
 - A switch at the top shows the sky from Cape Town, Nairobi, Reno, San Juan Island (Washington) or Sydalen (Norway, 68° N) over the whole screen, with a pin
   on the 3D Earth for the place, the planets in that sky, and 15° celestial and horizon grids and the ecliptic
-  (`js/scene/sky.js`). The settings list changes with the view.
+  (`js/scene/sky.js`). The Show list changes with the view.
 - Events to jump to (`js/astro/almanac.js`): in the sky from a city, the next (or, with time running backward, the last) sunrise, solar noon, sunset and solar midnight, and the same for the Moon; in space, the last and next Moon phases, lunar perigee and apogee, equinoxes, solstices, and Earth's perihelion and aphelion, and lunar, total solar and annular solar eclipses. The Sun, Moon and planets in the sky view are lifted by atmospheric refraction.
 - The clock always shows local time: the switch to Scientific (UT, TT, ΔT, Julian Date) is removed.
 - Standard views (Top, Bottom, Front, Back, Left, Right, Isometric; keys 1–7 as in SolidWorks; and North pole, 8, down Earth's spin axis) in a Views list over an axis indicator, with the ecliptic as the XY plane and X toward the March equinox, and an orthographic projection (O) to compare with the perspective one. The right mouse button rolls the view about the line of sight, and turning (wheel held, Shift + drag, one finger) is about the screen's own axes, so it stays natural after a roll (`js/scene/view.js`). The Space / From Earth switch sits by the Settings and Guide tabs.
