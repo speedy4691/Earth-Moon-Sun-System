@@ -542,6 +542,11 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
   .bodies-bar { position: static; flex: none; padding: 0 2px; border: 1px solid var(--line); }
   .bodies:not(.folded) .bodies-bar { margin-bottom: -1px; }
   #bodyList, .settings { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  /* with Show open, the panel widens to fit its switches (it covers the clock meanwhile), and the
+     Views button, which would sit over its foot, steps aside */
+  .bodies:has(.settings:not([hidden])) { width: min(200px, calc(100vw - 24px)); }
+  body:has(.settings:not([hidden])) .views-box { display: none; }
+  .mini-seg button { letter-spacing: 0.06em; padding: 6px 2px; }
   .chip { height: 26px; padding: 0 9px; }
   .icon-chip svg { width: 17px; height: 17px; }
   /* the type and padding of the planet names on the Bodies tab, so the two tabs match; with the
