@@ -1019,20 +1019,20 @@ function paintStarNames(r) {
   });
 }
 
-// The cities' names on the 3D Earth (Show → On Earth → City names): the most prominent first, more
-// of them as Earth grows on screen, only on the side facing the camera, and none over another.
+// The cities' names on the 3D Earth (Show → On Earth → City names): only on the side facing the
+// camera, and none over another, the largest first
 const cityEls = [];
-const CITY_STEPS = [[70, 0], [160, 1], [320, 3], [700, 6], [Infinity, 9]];   // Earth's radius on screen (px) → largest scale rank shown
+// (a fixed list of fifteen, js/data/cities.js, shown once Earth is big enough on screen to hold them)
+const CITY_MIN_PX = 60;   // Earth's radius on screen
 function paintCities(W, H) {
   const e = screenPos.find(p => p.name === 'Earth'), ev = bodies.views.Earth;
-  const on = state.show.cityNames && state.view === 'space' && e && e.onScreen && ev.group.visible && e.rpx > CITY_STEPS[0][0] * 0.5;
+  const on = state.show.cityNames && state.view === 'space' && e && e.onScreen && ev.group.visible && e.rpx > CITY_MIN_PX;
   if (!on) { for (const el of cityEls) if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
-  const rank = (CITY_STEPS.find(s => e.rpx < s[0]) || [0, 9])[1];
   const at = sky.earthFixed(state.simMs), placed = [], c = ev.group.position, R = ev.R;
   const p = new THREE.Vector3(), toCam = new THREE.Vector3();
-  CITIES.forEach(([name, , lat, lon, r], i) => {
+  CITIES.forEach(([name, , lat, lon], i) => {
     let el = cityEls[i], show = false, x = 0, y = 0;
-    if (r <= rank && e.rpx >= CITY_STEPS[0][0] * (r ? 1 : 0.5)) {
+    {
       const d = at(lat, lon);
       p.copy(c).addScaledVector(d, R * 1.003);
       toCam.subVectors(camera.position, p);
