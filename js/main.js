@@ -1080,7 +1080,14 @@ function paintMessier(r) {
 const _md = new THREE.Vector3();
 function paintMessierSpace(W, H) {
   const t = Math.tan(camera.fov * Math.PI / 360);
+  // the Sun, Earth and the Moon as drawn: a marker whose direction passes through one is behind it
+  const discs = state.show.messier && state.view === 'space' ? ['Sun', 'Earth', 'Moon'].map(n => {
+    const v = bodies.views[n]; if (!v.group.visible || !v.R) return null;
+    const rel = v.group.position.clone().sub(camera.position), dist = rel.length();
+    return dist > v.R ? { dir: rel.divideScalar(dist), cos: Math.cos(Math.asin(v.R / dist)) } : null;
+  }).filter(Boolean) : [];
   paintMessierWith(messierSpaceEls, 'messierSpace', state.show.messier && state.view === 'space', d => {
+    if (discs.some(b => d.dot(b.dir) > b.cos)) return null;
     const v = _md.copy(d).transformDirection(camera.matrixWorldInverse);
     if (v.z > -0.05) return null;   // behind the camera
     const x = (v.x / -v.z / t / camera.aspect + 1) / 2 * W, y = (1 - v.y / -v.z / t) / 2 * H;
@@ -1223,6 +1230,10 @@ function wireSky() {
   $('sunFixBtn').addEventListener('click', () => setSunFix(!sunFix));
   paintAxes();
   $('viewsBtn').addEventListener('click', () => { const open = $('viewsList').hidden; $('viewsList').hidden = !open; $('viewsBtn').setAttribute('aria-expanded', open); });
+  // a press anywhere outside the Views list closes it (its own choices work as before)
+  document.addEventListener('pointerdown', e => {
+    if (!$('viewsList').hidden && !e.target.closest('#viewsBox')) { $('viewsList').hidden = true; $('viewsBtn').setAttribute('aria-expanded', false); }
+  }, true);
   $('evPanel').addEventListener('click', e => {
     const b = e.target.closest('button[data-ms]');
     if (b && b.dataset.ms) jumpToEvent(+b.dataset.ms, b.dataset.body);
