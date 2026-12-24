@@ -666,7 +666,8 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 #cityLbls { position: absolute; inset: 0; pointer-events: none; }
 .city-lbl { position: absolute; left: 0; top: 0; font: 500 10.5px/1 var(--mono); letter-spacing: 0.03em; color: rgb(255 238 200 / 0.92); text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; will-change: transform; }
 .city-lbl::before { content: ''; display: inline-block; width: 3px; height: 3px; margin: 0 4px 1px 0; border-radius: 50%; background: #ffd68a; vertical-align: middle; }
-.earth-view #cityLbls { display: none; }
+.earth-view #cityLbls, .earth-view #messierSpace { display: none; }
+#messierSpace { position: absolute; inset: 0; pointer-events: none; }
 /* the search (/) */
 .search-btn { flex: none; width: 38px; padding: 0; display: grid; place-items: center; }
 .search-btn[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }

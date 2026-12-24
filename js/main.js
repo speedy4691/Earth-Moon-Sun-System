@@ -709,6 +709,7 @@ function frame(now) {
   screenPos = labels.update(camera, W, H, labelled, cardBox ? [...hudBoxes, cardBox] : hudBoxes, state.selected);
   paintMarks(W, H);
   paintCities(W, H);
+  paintMessierSpace(W, H);
   updateHover();
   // the selected body's spin axis, once the body is big enough on screen for it to mean anything
   const sp = screenPos.find(p => p.name === state.selected);
@@ -1056,19 +1057,33 @@ function paintCities(W, H) {
 const R1 = Math.PI / 180;
 const j2000Dir = (ra, dec) => sky.sceneOfJ2000(Math.cos(dec * R1) * Math.cos(ra * R1), Math.cos(dec * R1) * Math.sin(ra * R1), Math.sin(dec * R1));
 const messierDirs = MESSIER.map(m => j2000Dir(m[5], m[6]));
-const messierEls = [];
-function paintMessier(r) {
-  const on = state.show.messier;
+// In Space they sit on the starry backdrop, which turns with the camera but never moves with it.
+const messierEls = [], messierSpaceEls = [];
+function paintMessierWith(els, box, on, at) {
   MESSIER.forEach((m, i) => {
-    let el = messierEls[i], show = false, x = 0, y = 0;
-    if (on && messierDirs[i].dot(sky.zen) > 0.01) {
-      const p = sky.project(messierDirs[i], r);
-      if (p && p[0] > 0 && p[0] < r.w && p[1] > 0 && p[1] < r.h) { x = p[0]; y = p[1]; show = true; }
-    }
-    if (!show) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
-    if (!el) { el = messierEls[i] = document.createElement('span'); el.className = 'messier-lbl'; el.textContent = m[0]; el.title = [m[1], m[3]].filter(Boolean).join(', '); $('messierLbls').append(el); }
+    let el = els[i];
+    const p = on && at(messierDirs[i]);
+    if (!p) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+    if (!el) { el = els[i] = document.createElement('span'); el.className = 'messier-lbl'; el.textContent = m[0]; el.title = [m[1], m[3]].filter(Boolean).join(', '); $(box).append(el); }
     el.style.display = '';
-    el.style.transform = `translate(${(x - 0.5).toFixed(1)}px, ${(y - 5).toFixed(1)}px)`;
+    el.style.transform = `translate(${(p[0] - 0.5).toFixed(1)}px, ${(p[1] - 5).toFixed(1)}px)`;
+  });
+}
+function paintMessier(r) {
+  paintMessierWith(messierEls, 'messierLbls', state.show.messier, d => {
+    if (d.dot(sky.zen) <= 0.01) return null;
+    const p = sky.project(d, r);
+    return p && p[0] > 0 && p[0] < r.w && p[1] > 0 && p[1] < r.h ? p : null;
+  });
+}
+const _md = new THREE.Vector3();
+function paintMessierSpace(W, H) {
+  const t = Math.tan(camera.fov * Math.PI / 360);
+  paintMessierWith(messierSpaceEls, 'messierSpace', state.show.messier && state.view === 'space', d => {
+    const v = _md.copy(d).transformDirection(camera.matrixWorldInverse);
+    if (v.z > -0.05) return null;   // behind the camera
+    const x = (v.x / -v.z / t / camera.aspect + 1) / 2 * W, y = (1 - v.y / -v.z / t) / 2 * H;
+    return x > 0 && x < W && y > 0 && y < H ? [x, y] : null;
   });
 }
 
@@ -1213,7 +1228,9 @@ function wireSky() {
   // drag to look around (the view then stops following the Moon), wheel or pinch to zoom
   const v = $('skyView'), pts = new Map();
   let press = null;   // where a single press began, to tell a click from a drag
-  v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); press = pts.size === 1 ? [e.clientX, e.clientY] : null; });
+  v.addEventListener('pointerdown', e => {
+    if (e.target.closest('#searchMarkClear')) return;   // (captured, its click never came)
+    v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); press = pts.size === 1 ? [e.clientX, e.clientY] : null; });
   v.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
     if (!p) return;
@@ -1237,7 +1254,9 @@ function wireSky() {
       const r = v.getBoundingClientRect(), p = sky.project(sky.moonDir, { w: r.width, h: r.height });
       const R = Math.max(10, Math.tan(sky.moonDeg * Math.PI / 360) / Math.tan(sky.fov * Math.PI / 360) * r.height / 2);
       const hit = p && sky.moonAlt > -1 && Math.hypot(e.clientX - r.left - p[0], e.clientY - r.top - p[1]) < R + 12;
-      moonOpen = hit ? !moonOpen : false; wake();
+      moonOpen = hit ? !moonOpen : false;
+      if (!hit) searchTarget = null;   // a click in the sky (not a drag) also clears the search's ring
+      wake();
     }
     press = null;
   });
