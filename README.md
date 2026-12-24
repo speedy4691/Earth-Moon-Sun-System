@@ -11,7 +11,7 @@ made or endorsed by the original author.
 ## What is different from the original
 
 - Only the Sun, Earth and Moon are shown. The other planets, their moons and the list of eclipses and transits are removed.
-- It opens on Earth and the Moon in the overview scale, with the Sun in view.
+- It opens on the Sun, in the isometric view, with all of Earth’s orbit in the frame.
 - In the overview the Moon is drawn at its true size relative to Earth. The Sun is still drawn far too small.
 - Mouse: hold the scroll wheel to turn, left-drag to move sideways, right button does nothing
   (Shift + drag turns, for trackpads). Touch is unchanged.

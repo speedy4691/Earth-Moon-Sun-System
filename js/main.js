@@ -1878,7 +1878,7 @@ refreshSnap();
 computeDisplay();
 measureFree();
 camera.position.copy(SYSTEM_DIR).multiplyScalar(systemDistance());
-select(fromUrl.sel || 'Earth', false);
+select(fromUrl.sel || 'Sun', false);
 if (fromUrl.focus) {
   view.setFocus(fromUrl.focus, disp, { dist: focusDistance(fromUrl.focus), ms: 1 });
   if (fromUrl.cam.length === 3 && fromUrl.cam.every(Number.isFinite)) {
@@ -1889,13 +1889,8 @@ if (fromUrl.focus) {
   if (fromUrl.fov > 0 && fromUrl.fov < 120) { camera.fov = fromUrl.fov; camera.updateProjectionMatrix(); }
 }
 else {
-  // start on Earth and the Moon, from behind and above, with the Sun beyond them
-  const e = new THREE.Vector3(...disp.Earth).setY(0).normalize();
-  const dir = e.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.95).multiplyScalar(Math.cos(0.42)).setY(Math.sin(0.42));
-  // close enough that turning the view about Earth keeps the camera at least two Sun radii from the
-  // Sun (at 1.6 times this the camera passed through the Sun when turned toward it)
-  const sunGap = new THREE.Vector3(...disp.Sun).distanceTo(new THREE.Vector3(...disp.Earth)) - 2 * drawnRadius('Sun');
-  view.setFocus('Earth', disp, { dist: Math.min(moonsDistance('Earth') * 1.25, sunGap), dir, ms: 1 });
+  // start on the Sun, in the isometric view (key 7), far enough out to frame Earth's whole orbit
+  view.setFocus('Sun', disp, { dist: 1.35 * systemDistance(), dir: STD.iso(frameAxes()).normalize(), ms: 1 });
 }
 paintToggles();
 settingsRestored = true;
