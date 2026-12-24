@@ -40,8 +40,10 @@ const state = {
   dir: 1,            // +1 forward, −1 backward (the reverse button)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
   calendar: 'greg',
+  mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
+  input: 'mouse',     // the 3D view's controls: 'mouse' or 'touchpad' (view.js)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: true, altGrid: false, ecliptic: true, equator: true, tropics: true, polar: true, terminator: false, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: false, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -1579,6 +1581,10 @@ function paintToggles() {
   for (const b of document.querySelectorAll('[data-info]')) b.setAttribute('aria-checked', b.dataset.info === state.info);
   for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-checked', b.dataset.cal === state.calendar);
   for (const b of document.querySelectorAll('[data-sunmap]')) b.setAttribute('aria-checked', +b.dataset.sunmap === state.sunMap);
+  for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', b.dataset.mode === state.mode);
+  for (const b of document.querySelectorAll('[data-input]')) b.setAttribute('aria-checked', b.dataset.input === state.input);
+  $('settings').classList.toggle('simple', state.mode === 'simple');
+  view.touchpad = state.input === 'touchpad';
   bodies.sunMap.value = state.sunMap; sunKeyText = '';
   paintInfo();
   saveSettings();
@@ -1590,7 +1596,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, sunMap: state.sunMap, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, sunMap: state.sunMap, mode: state.mode, input: state.input, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -1605,6 +1611,8 @@ function restoreSettings() {
       if ([0, 1, 2].includes(v.starLevel)) state.starLevel = v.starLevel;
       if (CALENDARS.includes(v.calendar)) setCal(v.calendar);
       if ([0, 1, 2].includes(v.sunMap)) state.sunMap = v.sunMap;
+      if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
+      if (['mouse', 'touchpad'].includes(v.input)) state.input = v.input;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
@@ -1665,6 +1673,8 @@ function wire() {
   // Body info: a change starts afresh, the panel folded (or not shown)
   for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { setCal(b.dataset.cal); paintToggles(); });
   for (const b of document.querySelectorAll('[data-sunmap]')) b.addEventListener('click', () => { state.sunMap = +b.dataset.sunmap; paintToggles(); wake(); });
+  for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { state.mode = b.dataset.mode; paintToggles(); });
+  for (const b of document.querySelectorAll('[data-input]')) b.addEventListener('click', () => { state.input = b.dataset.input; paintToggles(); });
   for (const b of document.querySelectorAll('[data-info]')) b.addEventListener('click', () => {
     state.info = b.dataset.info; dataOpen = false; info.setMin(true);
     paintToggles();

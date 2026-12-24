@@ -643,3 +643,10 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sun-key-bar { height: 10px; background: linear-gradient(90deg, rgb(13 8 46) 0%, rgb(140 26 115) 33%, rgb(242 107 26) 66%, rgb(255 242 158) 100%); }
 .sun-key-ticks { display: flex; justify-content: space-between; margin-top: 3px; }
 .sun-key-note { margin-top: 5px; color: var(--text-3); }
+
+/* the Show panel's top row: Simple / Advanced, and Mouse / Touchpad (main.js) */
+.set-modes { display: flex; gap: 8px; padding: 8px 12px 4px; flex-wrap: wrap; }
+.mini-seg { display: flex; flex: 1 1 0; border: 1px solid var(--line); }
+.mini-seg button { flex: 1; padding: 6px 4px; background: none; border: 0; color: var(--text-3); font: 500 10px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.mini-seg button[aria-checked="true"] { background: var(--line); color: var(--text); }
+.settings.simple [data-adv] { display: none !important; }

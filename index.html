@@ -114,6 +114,18 @@
         <!-- one list for both views: entries marked data-in show only in that view (style.css). On phones a
              label has about 83 px beside its box (see .check in style.css): about nine letters -->
         <!-- sections fold on their headings (main.js keeps which are folded). Space: View, On Earth, Background; From Earth: Sky, Grids, Background -->
+        <!-- Simple shows the everyday switches; Advanced adds the rest (items marked data-adv). Mouse or
+             Touchpad picks the 3D view's drag and scroll controls (view.js). Both kept across reloads -->
+        <div class="set-modes">
+          <div class="mini-seg" role="radiogroup" aria-label="How many switches">
+            <button type="button" role="radio" data-mode="simple" aria-checked="true">Simple</button>
+            <button type="button" role="radio" data-mode="advanced" aria-checked="false">Advanced</button>
+          </div>
+          <div class="mini-seg" role="radiogroup" aria-label="Controls" data-in="space">
+            <button type="button" role="radio" data-input="mouse" aria-checked="true" title="Drag: move sideways · hold the wheel and drag: turn · right-drag: roll · wheel: zoom">Mouse</button>
+            <button type="button" role="radio" data-input="touchpad" aria-checked="false" title="Drag: turn · two-finger swipe: move sideways · pinch: zoom · Shift + drag: move sideways · Alt + drag: roll">Touchpad</button>
+          </div>
+        </div>
         <details class="set-sec" data-sec="view" data-in="space" open>
           <summary>View</summary>
           <button type="button" class="check" role="checkbox" data-toggle="orbits" aria-checked="true">Orbits<i></i></button>
@@ -130,9 +142,9 @@
           <button type="button" class="check" role="checkbox" data-toggle="equator" aria-checked="true">Equator<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="tropics" aria-checked="true">Tropics<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="polar" aria-checked="true">Polar circles<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="cities" aria-checked="true">Cities<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="pin" aria-checked="true" title="The gold pin marking the place chosen for From Earth">From Earth pin<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="cities" data-adv aria-checked="true">Cities<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="pin" data-adv aria-checked="true" title="The gold pin marking the place chosen for From Earth">From Earth pin<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="refraction" data-adv aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
         </details>
         <!-- the sunlight map on Earth (Space): how much sunlight arrives, W/m², now or over 24 hours. main.js, shaders.js -->
         <details class="set-sec" data-sec="sunlight" data-in="space" open>
@@ -146,8 +158,9 @@
         <details class="set-sec" data-sec="sky" data-in="earth" open>
           <summary>Sky</summary>
           <button type="button" class="check" role="checkbox" data-toggle="planets" aria-checked="true">Planets<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="refraction" aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="refraction" data-adv aria-checked="true" title="Off: geometric sunrise and sunset (the Sun&#39;s centre, no air)">Refraction<i></i></button>
           <!-- the Sun and the Moon: their true size (about half a degree) to enlarged (8° and 10°) -->
+          <div data-adv>
           <h2 class="slider-title" id="bodySizeTitle">Sun &amp; Moon size</h2>
           <input type="range" id="bodySize" min="0" max="1" step="0.01" value="1" aria-labelledby="bodySizeTitle">
           <div class="slider-ends"><button type="button" id="bodySizeReal">Real</button><button type="button" id="bodySizeBig">Enlarged</button></div>
@@ -155,9 +168,10 @@
           <h2 class="slider-title" id="moonDarkTitle">Moon’s night side</h2>
           <input type="range" id="moonDark" min="0" max="1" step="0.01" value="0" aria-labelledby="moonDarkTitle">
           <div class="slider-ends"><button type="button" id="moonDarkOff">Hidden</button><button type="button" id="moonDarkOn">Shown</button></div>
+          </div>
         </details>
         <!-- the calendar of the clock (both views): which years get a leap day. main.js and ui/format.js -->
-        <details class="set-sec" data-sec="calendar" open>
+        <details class="set-sec" data-sec="calendar" data-adv open>
           <summary>Calendar</summary>
           <div role="radiogroup" aria-label="Calendar">
             <button type="button" class="check" role="radio" data-cal="greg" aria-checked="true" title="Every date, even before 1582: a leap day every 4th year, except 3 in every 400 (1900 not, 2000 yes). The seasons stay on the same dates for thousands of years">Gregorian<i></i></button>
@@ -174,25 +188,25 @@
           <summary>Paths</summary>
           <button type="button" class="check" role="checkbox" data-toggle="sunPath" aria-checked="false" title="The Sun's path across the sky today, a dot each hour">Sun today<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="moonPath" aria-checked="false" title="The Moon's path across the sky today, a dot each hour">Moon today<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="analemma" aria-checked="false" title="The Sun at this clock time every day for a year: a figure of eight">Analemma<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="moonNights" aria-checked="false" title="The Moon at this clock time on each of the next four weeks">Moon, 4 weeks<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="analemma" data-adv aria-checked="false" title="The Sun at this clock time every day for a year: a figure of eight">Analemma<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="moonNights" data-adv aria-checked="false" title="The Moon at this clock time on each of the next four weeks">Moon, 4 weeks<i></i></button>
         </details>
         <details class="set-sec" data-sec="grids" data-in="earth" open>
           <summary>Grids</summary>
-          <button type="button" class="check" role="checkbox" data-toggle="eqGrid" aria-checked="true">Celestial<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="eqGrid" data-adv aria-checked="true">Celestial<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="altGrid" aria-checked="false">Horizon<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="ecliptic" aria-checked="true">Ecliptic<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="ecliptic" data-adv aria-checked="true">Ecliptic<i></i></button>
         </details>
         <details class="set-sec" data-sec="bg" open>
           <summary>Background</summary>
           <button type="button" class="check" role="checkbox" data-toggle="stars" aria-checked="true">Stars<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="milkyWay" aria-checked="true">Milky Way<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="figures" aria-checked="true">Constellation lines<i></i></button>
-          <button type="button" class="check" role="checkbox" data-toggle="boundaries" aria-checked="true">Constellation boundaries<i></i></button>
+          <button type="button" class="check" role="checkbox" data-toggle="boundaries" data-adv aria-checked="true">Constellation boundaries<i></i></button>
           <button type="button" class="check" role="checkbox" data-toggle="starNames" aria-checked="true" data-in="earth">Star names<i></i></button>
           <!-- how many stars are named: the major ones, all those with names, or also the ten brightest of
                each constellation (by Bayer letter) -->
-          <div class="star-level" data-in="earth">
+          <div class="star-level" data-in="earth" data-adv>
             <input type="range" id="starLevel" min="0" max="2" step="1" value="0" aria-label="Which stars are named">
             <div class="slider-ends three"><button type="button" data-star-level="0">Major</button><button type="button" data-star-level="1">Named</button><button type="button" data-star-level="2">Top 10</button></div>
           </div>
@@ -204,9 +218,11 @@
           <input type="range" id="scale" min="0" max="1" step="0.001" value="0" aria-labelledby="scaleTitle">
           <div class="slider-ends"><button type="button" id="scaleMax">Real</button><button type="button" id="scaleMin">Overview</button></div>
           <!-- night sides black as the Sun leaves them on the left, lit by a light from the viewer to the right -->
-          <h2 class="slider-title" id="nightTitle">Night sides</h2>
-          <input type="range" id="night" min="0" max="1" step="0.01" value="0" aria-labelledby="nightTitle">
-          <div class="slider-ends"><button type="button" id="nightReal">Real</button><button type="button" id="nightLit">Lit</button></div>
+          <div data-adv>
+            <h2 class="slider-title" id="nightTitle">Night sides</h2>
+            <input type="range" id="night" min="0" max="1" step="0.01" value="0" aria-labelledby="nightTitle">
+            <div class="slider-ends"><button type="button" id="nightReal">Real</button><button type="button" id="nightLit">Lit</button></div>
+          </div>
         </div>
       </section>
     </div>
@@ -283,7 +299,7 @@
 
     <h3>Getting around</h3>
     <ul class="basics">
-      <li><b>Look around.</b> With a mouse, hold down the scroll wheel and move to turn the view, drag with the left button to move it sideways, drag with the right button to turn it about the line of sight (round the middle of the screen), and scroll to zoom. On a trackpad, hold <kbd>Shift</kbd> and drag to turn. On a touchscreen, drag with one finger to turn, with two to move sideways, and pinch to zoom.</li>
+      <li><b>Look around.</b> With a mouse, hold down the scroll wheel and move to turn the view, drag with the left button to move it sideways, drag with the right button to turn it about the line of sight (round the middle of the screen), and scroll to zoom. On a laptop touchpad, choose <b>Touchpad</b> at the top of <b>Show</b>: then drag to turn, swipe with two fingers to move sideways (or <kbd>Shift</kbd> + drag), pinch to zoom, and <kbd>Alt</kbd> + drag to turn about the line of sight. At the top of Show, <b>Simple</b> lists the everyday switches and <b>Advanced</b> adds the rest (the calendar, refraction, the grids and paths for the expert, and more). On a touchscreen, drag with one finger to turn, with two to move sideways, and pinch to zoom.</li>
       <li><b>Visit a body.</b> Click it or its label, and the camera glides over. Choose it again to fly in: Earth first shows the Moon’s orbit, then the next choice comes in close. The button under the date (or <kbd>Backspace</kbd>) zooms back out one step at a time; scroll or pinch to zoom freely, or press <kbd>Esc</kbd> for Earth’s whole orbit. If you have moved the view sideways, choosing it again first brings it back to the centre. Choosing the <b>Bodies</b> tab again folds the list away. On phones the tabs show only their icons: a ringed planet for Bodies, a gear for Settings and an open book for the Guide.</li>
       <li><b>Run time.</b> The round button plays and pauses time. The speed slider beside it runs from real time on the left to years per second on the right, and the clock with the circular arrow runs time backward.</li>
       <li><b>Jump in time.</b> The calendar button goes to any date from AD 1 to 6030 (for BC dates, step back with the year buttons; the model reaches 12075 BC), and <b>Now</b> comes back to the present.</li>

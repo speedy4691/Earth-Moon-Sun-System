@@ -49,7 +49,11 @@ export class View {
         this.dragging = fingers.size === 1 ? { id: e.pointerId, kind: 'turn', x: e.clientX, y: e.clientY } : null;
         return;
       }
-      const kind = e.button === 2 ? 'roll' : e.button === 1 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey)) ? 'turn' : null;
+      // Mouse: left drag moves sideways (OrbitControls), Shift/Ctrl/Cmd + left or the wheel button turns.
+      // Touchpad (this.touchpad): left drag turns, Alt + drag rolls, Shift + drag moves sideways (OrbitControls).
+      const kind = e.button === 2 ? 'roll'
+        : this.touchpad ? (e.button === 0 && e.altKey ? 'roll' : e.button === 0 && !e.shiftKey ? 'turn' : e.button === 1 ? 'turn' : null)
+        : e.button === 1 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey)) ? 'turn' : null;
       if (!kind) return;
       this.dragging = { id: e.pointerId, kind, x: e.clientX, y: e.clientY, a: angle(e) };
       if (kind === 'roll') this._yield();
@@ -107,6 +111,14 @@ export class View {
    * the Ctrl key down) follows the fingers at once, like a pinch on a touch screen (and, as there,
    * a flick carries on after release: see _touchPan).
    */
+  /** Touchpad controls (see the pointer handler and _wheel): OrbitControls then pans only with Shift
+   *  (or Ctrl/Cmd) + drag, as its ROTATE button does with a modifier; a plain drag turns (here) */
+  set touchpad(on) {
+    this._touchpad = !!on;
+    this.controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+  }
+  get touchpad() { return !!this._touchpad; }
+
   _wheel() {
     const ZOOM_EASE = 90, ZOOM_HEAT = 350, ZOOM_GAIN = 8;
     const step = this.zoomSpeed * Math.log(1 / 0.95);   // per notch, as OrbitControls
@@ -120,6 +132,14 @@ export class View {
       e.preventDefault();
       // in notches: Chrome gives 100 px per notch; lines and pages as OrbitControls counts them
       const n = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) / 100;
+      // Touchpad: a two-finger swipe moves the view sideways (as dragging the picture), a pinch zooms
+      if (this.touchpad && !(e.ctrlKey && !ctrlHeld)) {
+        const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
+        if (!e.deltaX && !e.deltaY) return;
+        this._yield();
+        this.controls.pan(-e.deltaX * px, -e.deltaY * px);
+        return;
+      }
       if (!n) return;   // sideways only (a trackpad): no zoom, and a flight goes on
       this._yield();
       if (e.ctrlKey && !ctrlHeld) { this.zoomBy(10 * n * step); return; }
