@@ -425,8 +425,8 @@ export class SkyView {
       const hits = along > 0 && v.lengthSq() - along * along < 0.8 * aim.R * aim.R;
       const way = hits ? aim.dir.clone().normalize() : v.normalize();
       end = base.clone().addScaledVector(way, Math.max(0.7 * R, (hits ? along : len) - aim.R));
-    } else end = top.clone().addScaledVector(look, 2 * R);
-    this.pinFace.geometry.setFromPoints([aim ? base : top, end]);
+    } else end = base.clone().addScaledVector(look, 2 * R);   // the way the view from Earth faces, from the ground too
+    this.pinFace.geometry.setFromPoints([base, end]);
   }
 
   /** draw into the rectangle `r` (CSS pixels from the canvas's top left) */
