@@ -328,7 +328,20 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .sun-mark i { width: 14px; height: 7px; border-radius: 7px 7px 0 0; background: rgb(255 190 90); box-shadow: 0 0 6px rgb(255 170 60 / 0.7); }
 .sun-mark.set i { background: rgb(255 140 90); }
 .sun-mark:hover span { color: #fff; }
-#sunMarks { position: absolute; inset: 0; pointer-events: none; }
+#sunMarks, #trailMarks { position: absolute; inset: 0; pointer-events: none; }
+.trail-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.trail-mark i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: rgb(255 200 110 / 0.45); box-shadow: 0 0 4px rgb(255 180 80 / 0.4); }
+.trail-mark:not(.noon) i { top: -4px; height: 4px; border-radius: 4px 4px 0 0; }
+.trail-mark.now i { background: rgb(255 215 130); box-shadow: 0 0 8px rgb(255 190 90); }
+.trail-mark b { position: absolute; left: 0; top: 6px; transform: translateX(-50%); font: 500 9.5px/1 var(--mono); color: rgb(255 210 150 / 0.75); white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.lock-box { padding: 0 12px 8px; }
+.lock-head { display: flex; justify-content: space-between; align-items: center; font: 500 10.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 5px; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; letter-spacing: 0.04em; text-transform: none; color: var(--accent); cursor: pointer; }
+.link-btn:disabled { color: var(--text-3); opacity: 0.5; cursor: default; }
+.lock-seg { display: flex; }
+.lock-seg button { flex: 1; padding: 5px 0; font-size: 9.5px; letter-spacing: 0.06em; }
+.lock-seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+.lock-chip { margin-top: 6px; color: rgb(255 210 150); border-color: rgb(255 190 90 / 0.5); }
 .face-row { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px 12px; box-sizing: border-box; font: 500 10.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .face-row .btn.mini { flex: 1; padding: 4px 4px; font-size: 10px; }
 .path-lbl.sun { color: rgb(242 199 92 / 0.95); } .path-lbl.moon { color: rgb(214 218 228 / 0.9); }

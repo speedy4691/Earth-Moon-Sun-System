@@ -45,6 +45,7 @@ const state = {
   playing: !REDUCED_MOTION,
   speed: 0,          // log10 |simulated seconds per real second|: 0 is real time
   dir: 1,            // +1 forward, −1 backward (the reverse button)
+  lock: 'off',       // the steps' event in the view from Earth: 'off', 'rise', 'set' or 'noon' (not kept across reloads)
   // the switches in the settings (with view.lock, the scale and nightLight, kept across reloads: see saveSettings)
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
@@ -590,6 +591,7 @@ function stepTime(unit, by) {
     monthStep = { ms: to, day };
   } else to = from + by * (unit === 'day' ? 86400000 : 3600000);
   if (to < MIN_MS || to > MAX_MS) { toast(RANGE_MSG); return; }
+  if (unit !== 'hour' && lockOn()) { lockStepTo(to, by); return; }
   setTime(to);
 }
 
@@ -628,7 +630,8 @@ function frame(now) {
   frameDt = frameDt * 0.9 + dt * 0.1;
   // At real time the clock keeps pace with the wall clock, also across slow frames and a hidden
   // tab (no frames at all); faster rates are capped so that a hiccup cannot skip years.
-  const dtSim = rate() * (Math.abs(rate()) <= 1 ? elapsed : dt);
+  const dtSim = lockOn() ? 0 : rate() * (Math.abs(rate()) <= 1 ? elapsed : dt);
+  if (state.playing && lockOn()) lockPlay(now);
   if (dtSim) {
     const next = state.simMs + dtSim * 1000;
     if (next <= MIN_MS || next >= MAX_MS) { state.playing = false; toast(RANGE_MSG); }
@@ -804,6 +807,7 @@ function renderSky() {
   paintSearchMark(r);
   paintPathLabels(put);
   paintSunMarks(r);
+  paintTrail(r);
   // clicked, the Moon's label also gives its phase and how much of it is lit
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
@@ -992,6 +996,113 @@ function paintPathLabels(put) {
   }
   for (const [k, el] of pathEls) if (!seen.has(k)) { el.remove(); pathEls.delete(k); }
 }
+// Lock to an event (From Earth → Paths → Lock steps to): the day, month and year steps land on that
+// day's sunrise, sunset or solar noon at the place instead of the same clock time, so the Sun is in
+// the same kind of place on every step however the times shift with the seasons (and with daylight
+// saving). Each landing leaves a faint mark (the trail), labelled with its date where the month
+// changes. Play steps day by day, more days a step at higher speeds. Only in the view from Earth.
+const LOCK_EVENTS = { rise: 'sunrise', set: 'sunset', noon: 'solar noon' };
+let lockTrail = [], lockTrailKey = '', lockTick = 0;
+const lockOn = () => state.lock && state.lock !== 'off' && state.view === 'earth';
+/** the event on the day of `ms` at the place (that day from local midnight by the Sun), or the next
+    day that has one, within 200 days: { ms, az, alt } or null */
+function lockEventOn(ms, kind = state.lock) {
+  const p = PLACES[sky.place], DAY = 86400000, o = new A.Observer(p.lat, p.lon, 0);
+  const d0 = (Math.floor(ms / DAY + p.lon / 360) - p.lon / 360) * DAY;
+  let ev = null;
+  try {
+    ev = kind === 'noon' ? A.SearchHourAngle(A.Body.Sun, o, 0, A.MakeTime(new Date(d0)), 1).time
+      : A.SearchRiseSet(A.Body.Sun, o, kind === 'rise' ? 1 : -1, A.MakeTime(new Date(d0)), 200);
+  } catch { ev = null; }
+  if (!ev) return null;
+  const eq = A.Equator(A.Body.Sun, ev, o, true, true), h = A.Horizon(ev, o, eq.ra, eq.dec, state.show.refraction !== false ? 'normal' : undefined);
+  return { ms: ev.date.getTime(), az: h.azimuth, alt: h.altitude };
+}
+function lockStepTo(to, by) {
+  let e = lockEventOn(to);
+  // landing on or before where it was (an event just after midnight going forward): one more day
+  if (e && by > 0 && e.ms <= state.simMs + 60000) e = lockEventOn(to + 86400000);
+  if (!e) { toast(`No ${LOCK_EVENTS[state.lock]} at ${sky.place} for months from here`); return; }
+  if (Math.abs(e.ms - to) > 2 * 86400000) toast(`No ${LOCK_EVENTS[state.lock]} at ${sky.place} until ${fmtDay(e.ms)}`);
+  if (e.ms < MIN_MS || e.ms > MAX_MS) { toast(RANGE_MSG); return; }
+  setTime(e.ms);
+  addTrail(e);
+}
+const fmtDay = ms => { const c = calDate(ms); return c.d + ' ' + MON[c.m - 1] + ' ' + yearText(c.y); };
+function addTrail(e) {
+  const key = sky.place + '|' + state.lock;
+  if (key !== lockTrailKey) { lockTrail = []; lockTrailKey = key; }
+  if (!lockTrail.some(q => Math.abs(q.ms - e.ms) < 3600000)) lockTrail.push({ ...e, c: calDate(e.ms) });
+  if (lockTrail.length > 800) lockTrail.shift();
+  paintTrailBtn();
+}
+/** Play in lock mode: a step every 0.3 s, of 1 day at the slowest speeds up to 10 days at the fastest */
+function lockPlay(now) {
+  if (now - lockTick < 300) return;
+  lockTick = now;
+  const days = Math.max(1, Math.min(10, Math.round(state.speed / SPEED_MAX * 10)));
+  const before = state.simMs;
+  stepTime('day', state.dir * days);
+  if (state.simMs === before) setPlaying(false);
+}
+function setLock(kind) {
+  state.lock = kind;
+  lockTrail = []; lockTrailKey = sky.place + '|' + kind;
+  for (const b of document.querySelectorAll('[data-lock]')) b.setAttribute('aria-pressed', b.dataset.lock === kind);
+  if (kind !== 'off') {
+    // land on today's event and turn to face where it happens
+    const e = lockEventOn(state.simMs);
+    if (e) { setTime(e.ms); addTrail(e); }
+    if (kind === 'noon') faceSky(PLACES[sky.place].lat >= 0 ? 180 : 0, 100, 25);
+    else faceSunMarks(kind === 'rise');
+  }
+  paintTrailBtn(); hudDirty = true; wake();
+}
+function paintTrailBtn() {
+  $('lockClear').disabled = !lockTrail.length;
+  const chip = $('lockChip');
+  chip.hidden = !lockOn();
+  if (lockOn()) chip.textContent = 'Steps lock to ' + LOCK_EVENTS[state.lock] + ' ×';
+}
+const trailEls = [];
+function paintTrail(r) {
+  const on = lockOn() && lockTrail.length && lockTrailKey === sky.place + '|' + state.lock;
+  let lastM = null, i = 0;
+  const boxes = [];   // labels so far: a label that would overlap one drops to the next row (up to 4)
+  if (on) {
+    const sparse = lockTrail.length <= 14;
+    const sorted = [...lockTrail].sort((a, b) => a.ms - b.ms);
+    for (const q of sorted) {
+      let el = trailEls[i];
+      if (!el) { el = trailEls[i] = document.createElement('span'); el.className = 'trail-mark'; el.innerHTML = '<i></i><b></b>'; $('trailMarks').append(el); }
+      i++;
+      const alt = state.lock === 'noon' ? q.alt : 0;
+      const s = sky.project(sky.dir(alt, q.az), r), inside = s && s[0] > -20 && s[0] < r.w + 20 && s[1] > -20 && s[1] < r.h + 20;
+      const ym = q.c.y * 12 + q.c.m;
+      const label = sparse || ym !== lastM;
+      if (label) lastM = ym;
+      el.style.display = inside ? '' : 'none';
+      if (!inside) continue;
+      const text = label ? q.c.d + ' ' + MON[q.c.m - 1] : '';
+      el.lastChild.textContent = text;
+      if (text) {
+        const w = text.length * 6 + 4;
+        let row = 0;
+        for (; row < 4; row++) { const b = { l: s[0] - w / 2, r: s[0] + w / 2, t: row * 12, b: row * 12 + 11 }; if (!boxes.some(o => b.l < o.r && b.r > o.l && b.t === o.t)) { boxes.push(b); break; } }
+        el.lastChild.style.top = (6 + Math.min(row, 3) * 12) + 'px';
+        el.lastChild.hidden = row >= 4;
+      }
+      el.classList.toggle('now', Math.abs(q.ms - state.simMs) < 3600000);
+      el.classList.toggle('noon', state.lock === 'noon');
+      el.style.transform = `translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px)`;
+    }
+  }
+  for (; i < trailEls.length; i++) if (trailEls[i].style.display !== 'none') trailEls[i].style.display = 'none';
+}
+for (const b of document.querySelectorAll('[data-lock]')) b.addEventListener('click', () => setLock(b.dataset.lock));
+$('lockClear').addEventListener('click', () => { lockTrail = []; paintTrailBtn(); paintSky(); wake(); });
+$('lockChip').addEventListener('click', () => setLock('off'));
+
 // Where the Sun rises and sets on the horizon at the solstices and the equinox, for the place and the
 // clock's year (Show → Paths → Sunrise & sunset points): a half-Sun on the horizon with a short name,
 // ↑ rising, ↓ setting. The March and September equinoxes rise and set within a fraction of a degree
@@ -1040,8 +1151,8 @@ function paintSunMarks(r) {
   for (const [k, el] of sunMarkEls) if (!seen.has(k)) { el.remove(); sunMarkEls.delete(k); }
 }
 /** turn the view from Earth to an azimuth, just above the horizon, at a field of view */
-function faceSky(az, fov) {
-  sky.az = az; sky.alt = 8; sky.fov = fov;
+function faceSky(az, fov, alt = 8) {
+  sky.az = az; sky.alt = alt; sky.fov = fov;
   $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false);
   paintSky(); wake();
 }
@@ -1375,6 +1486,7 @@ function setView(v) {
   const earth = v === 'earth';
   $('app').classList.toggle('earth-view', earth);
   $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('viewsBox').hidden = earth;
+  if (typeof paintTrailBtn === 'function') paintTrailBtn();
   $('evBtn').title = earth ? 'Jump to rising, noon, setting or midnight of the Sun or Moon (E)' : 'Jump to an event: Moon phases, seasons, eclipses (E)';
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
