@@ -31,6 +31,7 @@ made or endorsed by the original author.
 - A Refraction switch: off, sunrise, sunset, the day/night edge and the sky use the geometric horizon and the Sun's centre. The polar circles and tropics are placed at geodetic latitude on the flattened Earth.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee, apogee and the ascending and descending nodes (A.N, D.N) (`js/scene/orbits.js`).
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
+- A Ground slider in the view from Earth (solid to see-through, the horizon line kept).
 - A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
 - Lagrange points L1–L5 of the Sun–Earth and Earth–Moon pairs (Show → View), from the restricted three-body problem at the moment shown, drawn at the display scale.
 - Names on the 3D Moon: seas, craters and mountains, and landing sites (`js/data/moon-features.js`; IAU names, positions approximate to about half a degree), more as you zoom in.

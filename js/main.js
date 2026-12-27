@@ -54,6 +54,7 @@ const state = {
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
+  ground: 1,         // From Earth's ground: 1 solid, 0 see-through
   bodySize: 1,       // From Earth's Sun & Moon size: 1 enlarged (as drawn so far), 0 their true size       // From Earth's Moon's night side: 0 hidden (only the lit part), 1 shown as a dim disc
   starLevel: 0,      // From Earth's star names: 0 the major stars, 1 all named stars, 2 the ten brightest of each constellation
 
@@ -976,6 +977,7 @@ function starDirsAt() {
 }
 const starEls = [];
 function paintBodySize() {
+  paintGround();
   const x = state.bodySize;
   sky.size = x; $('bodySize').value = x;
   $('bodySizeReal').classList.toggle('on', x === 0); $('bodySizeBig').classList.toggle('on', x === 1);
@@ -1036,6 +1038,11 @@ function addTrail(e) {
   if (!lockTrail.some(q => Math.abs(q.ms - e.ms) < 3600000)) lockTrail.push({ ...e, c: calDate(e.ms) });
   if (lockTrail.length > 800) lockTrail.shift();
   paintTrailBtn();
+}
+function paintGround() {
+  const g = state.ground;
+  sky.ground = g; $('ground').value = g;
+  $('groundClear').classList.toggle('on', g === 0); $('groundSolid').classList.toggle('on', g === 1);
 }
 function setLock(kind) {
   state.lock = kind;
@@ -1098,7 +1105,7 @@ function paintTrail(r) {
   }
   for (; i < trailEls.length; i++) if (trailEls[i].style.display !== 'none') trailEls[i].style.display = 'none';
 }
-for (const b of document.querySelectorAll('[data-lock]')) b.addEventListener('click', () => setLock(b.dataset.lock));
+for (const b of document.querySelectorAll('[data-lock]')) b.addEventListener('click', () => setLock(state.lock === b.dataset.lock ? 'off' : b.dataset.lock));
 $('lockClear').addEventListener('click', () => { lockTrail = []; paintTrailBtn(); paintSky(); wake(); });
 $('lockChip').addEventListener('click', () => setLock('off'));
 
@@ -2109,7 +2116,7 @@ const SETTINGS_KEY = 'solarSystem.settings';
 let settingsRestored = false;
 function saveSettings() {
   if (!settingsRestored) return;
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, sunMap: state.sunMap, mode: state.mode, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize })); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ show: state.show, info: state.info, lock: view.lock, scale: state.scaleTarget, night: state.nightLight, calendar: state.calendar, sunMap: state.sunMap, mode: state.mode, starLevel: state.starLevel, moonDark: state.moonDark, bodySize: state.bodySize, ground: state.ground })); } catch {}
 }
 function restoreSettings() {
   try {
@@ -2126,6 +2133,7 @@ function restoreSettings() {
       if ([0, 1, 3, 4].includes(v.sunMap)) state.sunMap = v.sunMap;   // (2, the 24-hour average, is gone)
       if (['simple', 'advanced'].includes(v.mode)) state.mode = v.mode;
       if (Number.isFinite(v.bodySize)) state.bodySize = Math.max(0, Math.min(1, v.bodySize));
+      if (Number.isFinite(v.ground)) state.ground = Math.max(0, Math.min(1, v.ground));
       if (Number.isFinite(v.moonDark)) state.moonDark = Math.max(0, Math.min(1, v.moonDark));
     }
   } catch {}
@@ -2199,6 +2207,10 @@ function wire() {
   $('bodySize').addEventListener('input', e => setBodySize(+e.target.value));
   $('bodySizeReal').addEventListener('click', () => setBodySize(0));
   $('bodySizeBig').addEventListener('click', () => setBodySize(1));
+  const setGround = x => { state.ground = x; paintGround(); saveSettings(); wake(); };
+  $('ground').addEventListener('input', e => setGround(+e.target.value));
+  $('groundClear').addEventListener('click', () => setGround(0));
+  $('groundSolid').addEventListener('click', () => setGround(1));
   $('moonDark').addEventListener('input', e => setMoonDark(+e.target.value));
   $('moonDarkOff').addEventListener('click', () => setMoonDark(0));
   $('moonDarkOn').addEventListener('click', () => setMoonDark(1));

@@ -69,12 +69,12 @@ export class SkyView {
     this.follow = 'Moon';   // the body the view turns with while az is null (Follow Moon / Follow Sun)
 
     // sky (pass 0, behind the stars) and ground (pass 1, over everything below the horizon)
-    this.quadU = { uM: { value: new THREE.Matrix4() }, uZen: { value: this.zen }, uSun: { value: this.sunDir }, uDay: { value: 0 }, uTwi: { value: 0 }, uPass: { value: 0 } };
+    this.quadU = { uM: { value: new THREE.Matrix4() }, uZen: { value: this.zen }, uSun: { value: this.sunDir }, uDay: { value: 0 }, uTwi: { value: 0 }, uPass: { value: 0 }, uGround: { value: 1 } };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.quadU, depthTest: false, depthWrite: false, transparent: true,
       vertexShader: /* glsl */`varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: /* glsl */`
-        uniform mat4 uM; uniform float uPass;
+        uniform mat4 uM; uniform float uPass; uniform float uGround;
         ${SKY_COLOUR}
         varying vec2 vN;
         void main() {
@@ -88,7 +88,7 @@ export class SkyView {
             vec3 g = mix(vec3(0.035, 0.04, 0.035), vec3(0.20, 0.22, 0.16), uDay);
             g *= 1.0 - 0.45 * smoothstep(0.0, 0.5, -h);
             float rim = 1.0 - smoothstep(0.0, 0.006, -h);   // a faint line along the horizon
-            gl_FragColor = vec4(g + rim * vec3(0.35, 0.33, 0.28), 1.0);
+            gl_FragColor = vec4(g + rim * vec3(0.35, 0.33, 0.28), max(uGround, 0.9 * rim));   // the horizon line stays
           }
         }`,
     }));
@@ -479,7 +479,7 @@ export class SkyView {
     this.quadU.uPass.value = 0; renderer.render(this.quadScene, this.quadCam);
     stars.renderSky(renderer, cam, r.h, 1 - day);
     renderer.render(this.scene, cam);
-    this.quadU.uPass.value = 1; renderer.render(this.quadScene, this.quadCam);
+    this.quadU.uPass.value = 1; this.quadU.uGround.value = this.ground ?? 1; renderer.render(this.quadScene, this.quadCam);
     renderer.setScissorTest(false);
   }
 
