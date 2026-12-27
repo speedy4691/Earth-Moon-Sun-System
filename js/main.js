@@ -652,6 +652,7 @@ function frame(now) {
   }
   computeDisplay();
   view.update(disp, drawnExtent(view.focus), maxDistance());
+  pinPanStep();
   sunFixStep();
   if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
   const cardK = cardFade();
@@ -930,6 +931,40 @@ function setOrtho(on) {
   $('orthoBtn').setAttribute('aria-pressed', on);
   camera.updateProjectionMatrix(); wake();
 }
+// Views → Pin: over the pin's shoulder, looking the way its line points, the pin upright. The camera
+// sits behind the place and above it (taken from the line's level part, so a body overhead still
+// leaves it on the near side), about 3 Earth radii out, looking at Earth's centre.
+function pinView() {
+  if (state.view !== 'space') return;
+  if (!state.show.pin) { state.show.pin = true; saveSettings(); paintToggles(); }
+  const up = sky.observer.clone().normalize(), a = sky.pinFace.geometry.attributes.position.array;
+  const aim = new THREE.Vector3(a[3] - a[0], a[4] - a[1], a[5] - a[2]).normalize();
+  let level = aim.clone().addScaledVector(up, -aim.dot(up));
+  if (level.lengthSq() < 1e-6) level = new THREE.Vector3(0, 1, 0).cross(up);   // straight up: any level way
+  level.normalize();
+  // behind the place, about 50° up and a little to the side, so the line and the stem don't overlap
+  const side = level.clone().cross(up);
+  const dir = up.clone().multiplyScalar(0.72).addScaledVector(level, -0.62).addScaledVector(side, 0.3).normalize();
+  const R = bodies.views.Earth.R;
+  if (sunFix) setSunFix(false);
+  if (view.focus !== 'Earth') { select('Earth', false); view.setFocus('Earth', disp, { dist: 3.6 * R, dir, ms: 1300, upTo: up }); }
+  else view.flyTo(3.6 * R, { dir, ms: 1300, upTo: up });
+  pinPan = { dir, R };   // then centre on the pin (pinPanStep, once the flight is over)
+  wake(3000);
+}
+// after the flight: the view's centre moves from Earth's centre to the pin's foot, the camera 2.6 Earth
+// radii from it the same way, so the pin stands mid-screen with the ground falling away ahead of it
+let pinPan = null;
+function pinPanStep() {
+  if (!pinPan || view.tween || view.focus !== 'Earth') return;
+  const a = sky.pinStem.geometry.attributes.position.array, t = view.controls.target, c = view.camera;
+  const base = new THREE.Vector3(a[0], a[1], a[2]);
+  t.copy(base); c.position.copy(base).addScaledVector(pinPan.dir, 2.6 * pinPan.R);
+  view.controls.update();
+  pinPan = null; wake();
+}
+$('pinViewBtn').addEventListener('click', pinView);
+
 function stdView(k) {
   if (state.view !== 'space') return;
   view.flyTo(view.distance(), { dir: STD[k](frameAxes()).normalize(), ms: 1100, upTo: k === 'pole' ? earthPoleFrame().up : UP });
@@ -2332,6 +2367,7 @@ function wire() {
       case '8': stdView('pole'); break;
       case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
       case 'f': case 'F': if (state.view === 'space') setSunFix(!sunFix); break;
+      case 'p': case 'P': if (state.view === 'space') pinView(); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Escape':
         // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)
