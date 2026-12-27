@@ -387,6 +387,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 #playBtn .i-pause, #playBtn.on .i-play { display: none; }
 #playBtn.on .i-pause { display: block; }
 #playBtn:disabled, #revBtn:disabled { opacity: 0.35; cursor: default; }
+.step.off { opacity: 0.35; } .step.off button { cursor: default; pointer-events: none; }
 #playBtn .i-play { transform: translateX(0.5px); }
 .btn.icon { padding: 7px 10px; }
 .btn.icon svg { display: block; }

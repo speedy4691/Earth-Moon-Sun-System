@@ -591,7 +591,7 @@ function stepTime(unit, by) {
     monthStep = { ms: to, day };
   } else to = from + by * (unit === 'day' ? 86400000 : 3600000);
   if (to < MIN_MS || to > MAX_MS) { toast(RANGE_MSG); return; }
-  if (unit !== 'hour' && lockOn()) { lockStepTo(to, by); return; }
+  if (lockOn()) { if (unit !== 'hour') lockStepTo(to, by); return; }   // hours: off while locked
   setTime(to);
 }
 
@@ -1054,6 +1054,7 @@ function paintTrailBtn() {
   const chip = $('lockChip');
   chip.hidden = !lockOn();
   $('playBtn').disabled = lockOn(); $('revBtn').disabled = lockOn();
+  for (const b of document.querySelectorAll('[data-step=hour]')) { b.disabled = lockOn(); b.closest('.step') && b.closest('.step').classList.toggle('off', lockOn()); }
   $('playBtn').title = lockOn() ? 'Paused while steps are locked to an event' : '';
   if (lockOn()) chip.textContent = 'Steps lock to ' + LOCK_EVENTS[state.lock] + ' ×';
 }
