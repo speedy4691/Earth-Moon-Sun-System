@@ -678,6 +678,7 @@ function frame(now) {
     v.tooFast = tooFast;
   }
   // display positions depend only on the time and the scale, so camera moves reuse the lines
+  orbits.showMarks = state.show.orbitLabels;
   orbits.update(snap, disp, origin, n => state.show.orbits && shownBody(n) && (state.show.moons || BY_NAME[n].parent === 'Sun'), orbitMapping, state.simMs + '/' + scale.s);
   sunLight.position.set(-origin[0], -origin[1], -origin[2]);
 

@@ -95,7 +95,7 @@ export class Orbits {
   update(snap, disp, origin, visible, map, stamp) {
     for (const body in this.sets) {
       const S = this.sets[body], L = this.lines[body], d = disp[body];
-      S.ticks.visible = !!L && visible(body);
+      S.ticks.visible = !!L && visible(body) && this.showMarks !== false;   // the ticks go with their names (Orbit labels)
       if (L) S.ticks.position.set(d[0] - origin[0], d[1] - origin[1], d[2] - origin[2]);
       for (const m of S.marks) m.on = S.ticks.visible && m.ok;
     }
