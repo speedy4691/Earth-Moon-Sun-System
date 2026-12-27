@@ -50,7 +50,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -132,7 +132,7 @@ function paintMarks(W, H) {
   const extra = [$('axes').getBoundingClientRect()].filter(r => r.width);
   orbits.marks.forEach((m, i) => {
     const el = markEls[i];
-    let on = m.on && state.view === 'space' && state.show.labels;   // names follow Labels; the ticks, Orbits
+    let on = m.on && state.view === 'space' && state.show.orbitLabels;   // names follow Orbit labels; the ticks, Orbits
     if (on) {
       _mv.copy(m.at).add(m.ticks.position).project(camera);
       on = _mv.z > -1 && _mv.z < 1 && Math.abs(_mv.x) < 1.05 && Math.abs(_mv.y) < 1.05;
