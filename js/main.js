@@ -631,7 +631,6 @@ function frame(now) {
   // At real time the clock keeps pace with the wall clock, also across slow frames and a hidden
   // tab (no frames at all); faster rates are capped so that a hiccup cannot skip years.
   const dtSim = lockOn() ? 0 : rate() * (Math.abs(rate()) <= 1 ? elapsed : dt);
-  if (state.playing && lockOn()) lockPlay(now);
   if (dtSim) {
     const next = state.simMs + dtSim * 1000;
     if (next <= MIN_MS || next >= MAX_MS) { state.playing = false; toast(RANGE_MSG); }
@@ -1000,9 +999,9 @@ function paintPathLabels(put) {
 // day's sunrise, sunset or solar noon at the place instead of the same clock time, so the Sun is in
 // the same kind of place on every step however the times shift with the seasons (and with daylight
 // saving). Each landing leaves a faint mark (the trail), labelled with its date where the month
-// changes. Play steps day by day, more days a step at higher speeds. Only in the view from Earth.
+// changes. Time stays paused while locked (stepping is by hand). Only in the view from Earth.
 const LOCK_EVENTS = { rise: 'sunrise', set: 'sunset', noon: 'solar noon' };
-let lockTrail = [], lockTrailKey = '', lockTick = 0;
+let lockTrail = [], lockTrailKey = '';
 const lockOn = () => state.lock && state.lock !== 'off' && state.view === 'earth';
 /** the event on the day of `ms` at the place (that day from local midnight by the Sun), or the next
     day that has one, within 200 days: { ms, az, alt } or null */
@@ -1036,17 +1035,9 @@ function addTrail(e) {
   if (lockTrail.length > 800) lockTrail.shift();
   paintTrailBtn();
 }
-/** Play in lock mode: a step every 0.3 s, of 1 day at the slowest speeds up to 10 days at the fastest */
-function lockPlay(now) {
-  if (now - lockTick < 300) return;
-  lockTick = now;
-  const days = Math.max(1, Math.min(10, Math.round(state.speed / SPEED_MAX * 10)));
-  const before = state.simMs;
-  stepTime('day', state.dir * days);
-  if (state.simMs === before) setPlaying(false);
-}
 function setLock(kind) {
   state.lock = kind;
+  if (kind !== 'off') setPlaying(false);   // stepped by hand: no running clock
   lockTrail = []; lockTrailKey = sky.place + '|' + kind;
   for (const b of document.querySelectorAll('[data-lock]')) b.setAttribute('aria-pressed', b.dataset.lock === kind);
   if (kind !== 'off') {
@@ -1062,6 +1053,8 @@ function paintTrailBtn() {
   $('lockClear').disabled = !lockTrail.length;
   const chip = $('lockChip');
   chip.hidden = !lockOn();
+  $('playBtn').disabled = lockOn(); $('revBtn').disabled = lockOn();
+  $('playBtn').title = lockOn() ? 'Paused while steps are locked to an event' : '';
   if (lockOn()) chip.textContent = 'Steps lock to ' + LOCK_EVENTS[state.lock] + ' ×';
 }
 const trailEls = [];
@@ -2209,7 +2202,7 @@ function wire() {
   paintStarLevel();
   $('nightReal').addEventListener('click', () => setNightLight(0, true));
   $('nightLit').addEventListener('click', () => setNightLight(1, true));
-  $('playBtn').addEventListener('click', () => setPlaying(!state.playing));
+  $('playBtn').addEventListener('click', () => { if (!lockOn()) setPlaying(!state.playing); });
   $('revBtn').addEventListener('click', () => setReverse(state.dir > 0));
   // Shift with the year buttons: 19 years, the Metonic cycle (235 lunar months, within about 2 hours):
   // the same date with the Moon in the same phase
