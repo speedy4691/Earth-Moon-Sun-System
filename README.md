@@ -32,6 +32,7 @@ made or endorsed by the original author.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee, apogee and the ascending and descending nodes (A.N, D.N) (`js/scene/orbits.js`).
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
 - A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
+- Lagrange points L1–L5 of the Sun–Earth and Earth–Moon pairs (Show → View), from the restricted three-body problem at the moment shown, drawn at the display scale.
 - Names on the 3D Moon: seas, craters and mountains, and landing sites (`js/data/moon-features.js`; IAU names, positions approximate to about half a degree), more as you zoom in.
 - City names on the 3D Earth: the largest city on each inhabited continent (UN World Urbanization Prospects 2025) and eight more chosen for the lessons (positions from Natural Earth, public domain; `js/data/cities.js`).
 - Star names in the view from Earth, at three levels (major, named, ten brightest per constellation), from d3-celestial's starnames.json and stars.6.json (BSD; `js/data/star-names.js`).

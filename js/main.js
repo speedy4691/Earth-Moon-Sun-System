@@ -49,7 +49,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -712,6 +712,7 @@ function frame(now) {
   screenPos = labels.update(camera, W, H, labelled, cardBox ? [...hudBoxes, cardBox] : hudBoxes, state.selected);
   paintMarks(W, H);
   paintCities(W, H);
+  paintLagrange(W, H);
   paintMoonNames(W, H);
   paintMessierSpace(W, H);
   updateHover();
@@ -1122,6 +1123,73 @@ function paintCities(W, H) {
   });
 }
 
+// The Lagrange points (Show → View → Lagrange points): where a small body can keep station with two
+// big ones, the Sun and Earth (gold) and Earth and the Moon (silver). L1 and L2 lie either side of the
+// smaller body on the line to the bigger, L3 opposite it, L4 and L5 60° ahead and behind on its orbit.
+// Their distances are worked out for the restricted three-body problem at the moment shown, then
+// drawn by the same scale as the bodies (so in the overview they sit where the drawn orbits put them).
+// x of the collinear points in units of the separation, the big body at −μ and the small one at 1 − μ
+function collinearPoints(mu) {
+  const f = x => x - (1 - mu) * (x + mu) / Math.abs(x + mu) ** 3 - mu * (x - 1 + mu) / Math.abs(x - 1 + mu) ** 3;
+  const root = x => { for (let i = 0; i < 60; i++) { const h = 1e-7, d = (f(x + h) - f(x - h)) / (2 * h); const s = f(x) / d; x -= s; if (Math.abs(s) < 1e-13) break; } return x; };
+  const h = Math.cbrt(mu / 3);
+  return [root(1 - mu - h), root(1 - mu + h), root(-1 - 5 * mu / 12)];
+}
+const MU_SE = (5.9722e24 + 7.342e22) / (1.98847e30 + 5.9722e24 + 7.342e22), MU_EM = 7.342e22 / (5.9722e24 + 7.342e22);
+const [SE1, SE2, SE3] = collinearPoints(MU_SE), [EM1, EM2, EM3] = collinearPoints(MU_EM);
+const LAG = [];   // { key, sys: 'se'|'em', text, title }
+for (const [sys, who] of [['se', 'Sun–Earth'], ['em', 'Earth–Moon']])
+  for (let k = 1; k <= 5; k++) LAG.push({ key: sys + k, sys, text: 'L' + k, title: `${who} L${k}` });
+const lagEls = [], _lp = new THREE.Vector3(), _ly = new THREE.Vector3(0, 1, 0);
+/** display positions (disp coordinates) of the ten points */
+function lagrangeDisp() {
+  const E = new THREE.Vector3(...disp.Earth), M = new THREE.Vector3(...disp.Moon);
+  const eKm = Math.hypot(...snap.bodies.Earth.pos), u = E.clone().normalize();
+  // Sun–Earth: along the Sun–Earth line by the heliocentric scale, L4 and L5 turned ±60° about the ecliptic's pole
+  const at = r => u.clone().multiplyScalar(scale.helio(r));
+  const out = {
+    se1: at(eKm * (SE1 + MU_SE)), se2: at(eKm * (SE2 + MU_SE)), se3: at(eKm * Math.abs(SE3 + MU_SE)).negate(),
+    se4: E.clone().applyAxisAngle(_ly, Math.PI / 3), se5: E.clone().applyAxisAngle(_ly, -Math.PI / 3),
+  };
+  // Earth–Moon: along the Earth–Moon line by the Moon's scale, L4 and L5 turned ±60° about the orbit's pole
+  const rel = snap.bodies.Moon.rel, d = Math.hypot(...rel.pos), R = meanRadius(BY_NAME.Earth);
+  const w = new THREE.Vector3().subVectors(M, E).normalize(), dm = M.distanceTo(E);
+  const n = new THREE.Vector3(...toScene(rel.pos)).cross(new THREE.Vector3(...toScene(rel.vel))).normalize();
+  const em = km => scale.moon('Moon', 'Earth', R, km);
+  out.em1 = E.clone().addScaledVector(w, em(d * (EM1 + MU_EM)));
+  out.em2 = E.clone().addScaledVector(w, em(d * (EM2 + MU_EM)));
+  out.em3 = E.clone().addScaledVector(w, -em(d * Math.abs(EM3 + MU_EM)));
+  out.em4 = E.clone().addScaledVector(w.clone().applyAxisAngle(n, Math.PI / 3), dm);
+  out.em5 = E.clone().addScaledVector(w.clone().applyAxisAngle(n, -Math.PI / 3), dm);
+  return out;
+}
+function paintLagrange(W, H) {
+  const on = state.show.lagrange && state.view === 'space' && snap && disp.Earth && disp.Moon;
+  if (!on) { for (const el of lagEls) if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+  const pos = lagrangeDisp(), o = view.origin;
+  // hidden behind the Sun, Earth or the Moon as drawn
+  const discs = ['Sun', 'Earth', 'Moon'].map(nm => { const v = bodies.views[nm]; return v.group.visible && v.R ? { c: v.group.position, R: v.R } : null; }).filter(Boolean);
+  const placed = [];
+  LAG.forEach((L, i) => {
+    let el = lagEls[i];
+    if (!el) { el = lagEls[i] = document.createElement('span'); el.className = 'lag-lbl ' + L.sys; el.textContent = L.text; el.title = L.title; $('lagLbls').append(el); }
+    _lp.copy(pos[L.key]).sub(new THREE.Vector3(o[0], o[1], o[2]));
+    const toP = _lp.clone().sub(camera.position), dist = toP.length();
+    let show = !discs.some(b => { const tc = b.c.clone().sub(camera.position), along = tc.dot(toP) / dist; return along > 0 && along < dist && tc.lengthSq() - along * along < b.R * b.R; })
+      && !discs.some(b => b.c.distanceTo(_lp) < b.R * 1.05);
+    let x = 0, y = 0;
+    if (show) {
+      const v = _lp.clone().applyMatrix4(camera.matrixWorldInverse);
+      if (!camera.isOrthographicCamera && v.z > -1e-6) show = false;   // behind the camera
+      else { const q = _lp.clone().project(camera); x = (q.x + 1) / 2 * W; y = (1 - q.y) / 2 * H; }
+      show = show && x > 0 && x < W && y > 0 && y < H;
+      if (show) { const b = { l: x - 6, r: x + 22, t: y - 8, b: y + 8 }; if (placed.some(q => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t)) show = false; else placed.push(b); }
+    }
+    el.style.display = show ? '' : 'none';
+    if (show) el.style.transform = `translate(${(x - 4).toFixed(1)}px, ${(y - 6).toFixed(1)}px)`;
+  });
+}
+
 // Names on the 3D Moon (Show → On the Moon): seas, craters and mountains, and the landing sites;
 // more of them as the Moon grows on screen, only on the side facing the camera, none over another
 // (seas and the first tier first)
@@ -1193,7 +1261,6 @@ function paintMessier(r) {
 }
 const _md = new THREE.Vector3();
 function paintMessierSpace(W, H) {
-  const t = Math.tan(camera.fov * Math.PI / 360);
   // the Sun, Earth and the Moon as drawn: a marker whose direction passes through one is behind it
   const discs = state.show.messier && state.view === 'space' ? ['Sun', 'Earth', 'Moon'].map(n => {
     const v = bodies.views[n]; if (!v.group.visible || !v.R) return null;
@@ -1204,7 +1271,9 @@ function paintMessierSpace(W, H) {
     if (discs.some(b => d.dot(b.dir) > b.cos)) return null;
     const v = _md.copy(d).transformDirection(camera.matrixWorldInverse);
     if (v.z > -0.05) return null;   // behind the camera
-    const x = (v.x / -v.z / t / camera.aspect + 1) / 2 * W, y = (1 - v.y / -v.z / t) / 2 * H;
+    // a far point that way, projected by the camera itself (which may be drawn off centre: setViewOffset)
+    const q = _md.copy(d).multiplyScalar(1e6).add(camera.position).project(camera);
+    const x = (q.x + 1) / 2 * W, y = (1 - q.y) / 2 * H;
     return x > 0 && x < W && y > 0 && y < H ? [x, y] : null;
   });
 }
@@ -2259,4 +2328,4 @@ function look(name, dir = 'sun', k = 5) {
   if (dir === 'sun') d.add(new THREE.Vector3(0, 0.35, 0)).normalize();
   view.setFocus(name, disp, { dist: drawnRadius(name) * k, dir: d });
 }
-window.solarSystem = { look, sky, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, planCard, card };
+window.solarSystem = { look, sky, state, view, scale, bodies, orbits, glare, renderer, snapshotAt: ms => snapshot(ms), setTime, setScale, select, presets, outStep, goOut, planCard, card, lagrangeDisp: () => lagrangeDisp(), disp: () => disp };
