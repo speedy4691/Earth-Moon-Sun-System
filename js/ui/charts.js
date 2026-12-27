@@ -59,8 +59,8 @@ export class SunlightChart {
    * `root`: the chart's box (index.html #chartSun); `getYear()`: the year on the clock; `onPick(ms)`:
    * a click on a month added sets the clock to it (the 15th, noon UT)
    */
-  constructor(root, getYear, onPick) {
-    this.root = root; this.getYear = getYear; this.onPick = onPick;
+  constructor(root, getYear, onPick, getMonth) {
+    this.root = root; this.getYear = getYear; this.onPick = onPick; this.getMonth = getMonth; this.month0 = 0;
     this.canvas = root.querySelector('canvas'); this.status = root.querySelector('.chart-status');
     this.tip = root.querySelector('.chart-tip'); this.monthsEl = root.querySelector('.chart-months');
     this.shown = 0; this.year = null; this.data = null; this.timer = null; this.lon0 = 20; this.max = {};
@@ -100,6 +100,7 @@ export class SunlightChart {
   open() {
     const y = this.getYear();
     if (y !== this.year) { this.year = y; this.data = yearData(y); this.shown = 0; }
+    this.month0 = this.getMonth ? this.getMonth() : 0;
     this.draw();
   }
   close() { this.stop(); }
@@ -115,17 +116,37 @@ export class SunlightChart {
 
   layout() {
     const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
-    const gap = W < 420 ? 22 : 70, minBar = W < 420 ? 90 : 160;   // a narrow screen: a smaller globe, room for the profile
-    const R = Math.max(30, Math.min(H / 2 - 12, W * 0.28, (W - 34 - gap - minBar - 16) / 2)), cx = R + 34, cy = H / 2;
+    const gap = W < 420 ? 34 : 70, minBar = W < 420 ? 90 : 160;   // a narrow screen: a smaller globe, room for the profile
+    const R = Math.max(30, Math.min(H / 2 - 18, W * 0.28, (W - 40 - gap - minBar - 16) / 2)), cx = R + 40, cy = H / 2;
     const barX = cx + R + gap, barW = Math.max(40, W - barX - 16);
     return { W, H, R, cx, cy, barX, barW };
+  }
+  /**
+   * The globe as it stands on the 15th of the last month added (or of the clock's month, before any):
+   * seen from the side, square to the sunlight, which comes from the left, ecliptic north up. The axis
+   * leans toward the Sun in June, away in December, toward and away from us at the equinoxes.
+   * Screen axes: x right, y up, z toward us. k: the north pole; i, j: the equator's 0° and 90°E (turned by lon0).
+   */
+  frame() {
+    const m = this.shown ? this.shown - 1 : this.month0;
+    let L = 0;
+    try { L = A.SunPosition(A.MakeTime(new Date(Date.UTC(this.year, m, 15, 12)))).elon * RAD; } catch { L = 0; }
+    const se = Math.sin(23.44 * RAD), ce = Math.cos(23.44 * RAD);
+    const k = [-se * Math.sin(L), ce, se * Math.cos(L)];
+    let i = [-k[2] * k[0], -k[2] * k[1], 1 - k[2] * k[2]];   // toward us, less its part along the axis
+    const n = Math.hypot(...i); i = i.map(v => v / n);
+    let j = [k[1] * i[2] - k[2] * i[1], k[2] * i[0] - k[0] * i[2], k[0] * i[1] - k[1] * i[0]];
+    const a = this.lon0 * RAD, c = Math.cos(a), s = Math.sin(a);
+    [i, j] = [i.map((v, q) => c * v - s * j[q]), j.map((v, q) => s * i[q] + c * v)];
+    return { k, i, j, m };
   }
   /** the latitude (°) under a point of the globe, or null off it */
   globeAt(e) {
     const L = this.layout(), r = this.canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left - L.cx) / L.R, y = (L.cy - (e.clientY - r.top)) / L.R;
-    if (x * x + y * y > 1) return null;
-    return { lat: Math.asin(y) / RAD, px: e.clientX - r.left, py: e.clientY - r.top };
+    const x = (e.clientX - r.left - L.cx) / L.R, y = (L.cy - (e.clientY - r.top)) / L.R, rr = x * x + y * y;
+    if (rr > 1) return null;
+    const { k } = this.frame(), z = Math.sqrt(1 - rr);
+    return { lat: Math.asin(Math.max(-1, Math.min(1, x * k[0] + y * k[1] + z * k[2]))) / RAD, px: e.clientX - r.left, py: e.clientY - r.top };
   }
   /** the average W/m² so far at each latitude row, and the totals (kWh/m²) */
   sums() {
@@ -159,23 +180,25 @@ export class SunlightChart {
     // the globe, seen from over the equator (north up), pixel by pixel: the map, coloured by the
     // average so far at each latitude (plain before the first month)
     const R = L.R * dpr, cx = L.cx * dpr, cy = L.cy * dpr, x0 = Math.floor(cx - R), y0 = Math.floor(cy - R), n = Math.ceil(2 * R) + 1;
-    const out = g.createImageData(n, n), o = out.data, im = this.img, lon0 = this.lon0 * RAD;
+    const out = g.createImageData(n, n), o = out.data, im = this.img, F = this.frame(), { k: K, i: I, j: J } = F;
     const rowCol = LATS.map((_, i) => STOPS_RGB(S.avg[i] / QMAX));
     for (let py = 0; py < n; py++) {
       const y = (cy - (y0 + py + 0.5)) / R;
       if (Math.abs(y) > 1) continue;
-      const lat = Math.asin(y), k = Math.max(0, Math.min(LATS.length - 1, (lat / RAD - LATS[0]) / LAT_STEP)), ki = Math.round(k);
       for (let px = 0; px < n; px++) {
         const x = (x0 + px + 0.5 - cx) / R, rr = x * x + y * y;
         if (rr > 1) continue;
-        const z = Math.sqrt(1 - rr), lon = lon0 + Math.atan2(x, z);
+        const z = Math.sqrt(1 - rr);
+        const lat = Math.asin(Math.max(-1, Math.min(1, x * K[0] + y * K[1] + z * K[2]))), lon = Math.atan2(x * J[0] + y * J[1] + z * J[2], x * I[0] + y * I[1] + z * I[2]);
+        const ki = Math.round(Math.max(0, Math.min(LATS.length - 1, (lat / RAD - LATS[0]) / LAT_STEP)));
+        const day = Math.max(0, Math.min(1, (-x + 0.06) / 0.16)), night = 0.38 + 0.62 * day * day * (3 - 2 * day);   // lit from the left
         let r = 60, gg = 80, b = 110;
         if (im) {
           const u = ((lon / (2 * Math.PI) + 0.5) % 1 + 1) % 1, v = 0.5 - lat / Math.PI;
           const t = (Math.min(im.h - 1, Math.floor(v * im.h)) * im.w + Math.floor(u * im.w)) * 4;
           r = im.px[t]; gg = im.px[t + 1]; b = im.px[t + 2];
         }
-        const shade = 0.55 + 0.45 * z;   // a little darker toward the edge
+        const shade = (0.6 + 0.4 * z) * night;   // a little darker toward the edge, and on the night side
         if (this.shown) {
           const c = rowCol[ki], lum = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255, f = Math.min(1.1, 0.8 + 0.6 * lum) * shade;
           r = c[0] * f; gg = c[1] * f; b = c[2] * f;
@@ -186,17 +209,37 @@ export class SunlightChart {
     }
     g.putImageData(out, x0, y0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // the equator, tropics and polar circles: straight lines on a globe seen from over the equator
+    // the equator, tropics and polar circles, the axis and the sunlight
     const yOf = f => L.cy - L.R * Math.sin(f * RAD);
+    const P = (lat, lon) => { const c = Math.cos(lat), s = Math.sin(lat), a = Math.cos(lon) * c, b = Math.sin(lon) * c;
+      return [a * I[0] + b * J[0] + s * K[0], a * I[1] + b * J[1] + s * K[1], a * I[2] + b * J[2] + s * K[2]]; };
     g.lineWidth = 1;
     for (const [f, dash, col] of [[0, [], 'rgba(0,0,0,0.75)'], [23.44, [3, 3], 'rgba(0,0,0,0.8)'], [-23.44, [3, 3], 'rgba(0,0,0,0.8)'], [66.56, [3, 3], 'rgba(140,190,255,0.9)'], [-66.56, [3, 3], 'rgba(140,190,255,0.9)']]) {
-      const y = yOf(f), half = L.R * Math.cos(f * RAD);
-      g.setLineDash(dash); g.strokeStyle = this.shown ? col : 'rgba(255,255,255,0.45)';
-      g.beginPath(); g.moveTo(L.cx - half, y); g.lineTo(L.cx + half, y); g.stroke();
+      g.setLineDash(dash); g.strokeStyle = this.shown ? col : 'rgba(255,255,255,0.45)'; g.beginPath();
+      let pen = false;
+      for (let d = 0; d <= 360; d += 3) {
+        const q = P(f * RAD, d * RAD);
+        if (q[2] < 0) { pen = false; continue; }   // the far side
+        const X = L.cx + q[0] * L.R, Y = L.cy - q[1] * L.R;
+        if (pen) g.lineTo(X, Y); else g.moveTo(X, Y);
+        pen = true;
+      }
+      g.stroke();
     }
-    g.setLineDash([]);
-    g.font = '10px ui-monospace, monospace'; g.textBaseline = 'middle'; g.textAlign = 'right'; g.fillStyle = faint;
-    for (const f of [60, 30, 0, -30, -60]) g.fillText(f === 0 ? '0°' : Math.abs(f) + '°' + (f > 0 ? 'N' : 'S'), L.cx - L.R * Math.cos(f * RAD) - 5, yOf(f));
+    g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,255,255,0.55)'; g.beginPath();
+    g.moveTo(L.cx - K[0] * L.R * 1.18, L.cy + K[1] * L.R * 1.18); g.lineTo(L.cx + K[0] * L.R * 1.18, L.cy - K[1] * L.R * 1.18); g.stroke(); g.setLineDash([]);
+    g.font = '10px ui-monospace, monospace'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = ink;
+    g.fillText('N', L.cx + K[0] * L.R * 1.27, L.cy - K[1] * L.R * 1.27);
+    // the sunlight, from the left
+    g.strokeStyle = 'rgba(255,214,120,0.85)'; g.fillStyle = 'rgba(255,214,120,0.85)';
+    const ax = Math.max(4, L.cx - L.R - 30), bx = L.cx - L.R - 6;
+    for (const f of [-0.6, 0, 0.6]) {
+      const y = L.cy - f * L.R;
+      g.beginPath(); g.moveTo(ax, y); g.lineTo(bx, y); g.stroke();
+      g.beginPath(); g.moveTo(bx + 1, y); g.lineTo(bx - 4, y - 3); g.lineTo(bx - 4, y + 3); g.closePath(); g.fill();
+    }
+    g.textAlign = 'left'; g.font = '9px ui-monospace, monospace'; g.fillText('Sun', ax, L.cy - 0.6 * L.R - 9);
+    g.fillStyle = faint; g.fillText(`Tilt on 15 ${MONTHS[F.m]}`, ax, L.H - 4);
     // the totals so far beside it: a profile at each latitude's height on the globe, on the scale of
     // the largest full-year total, with a mark every 1000 kWh/m²
     this.max[this.year] ??= Math.max(...LATS.map((_, i) => this.data.reduce((s, mo) => s + mo.mean[i] * mo.days * 24 / 1000, 0)));
@@ -212,10 +255,9 @@ export class SunlightChart {
       g.lineTo(L.barX, yOf(-90)); g.closePath(); g.fill();
     }
     g.strokeStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(L.barX - 0.5, yOf(90)); g.lineTo(L.barX - 0.5, yOf(-90)); g.stroke();
-    // links from the globe's latitude lines across to the profile
-    g.setLineDash([2, 4]); g.strokeStyle = 'rgba(255,255,255,0.12)';
-    for (const f of [66.56, 23.44, 0, -23.44, -66.56]) { g.beginPath(); g.moveTo(L.cx + L.R * Math.cos(f * RAD) + 3, yOf(f)); g.lineTo(L.barX - 3, yOf(f)); g.stroke(); }
-    g.setLineDash([]);
+    // the profile's latitudes
+    g.font = '9px ui-monospace, monospace'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = faint;
+    for (const f of [60, 30, 0, -30, -60]) { g.fillText(f === 0 ? '0°' : Math.abs(f) + (f > 0 ? 'N' : 'S'), L.barX - 5, yOf(f)); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(L.barX, yOf(f), L.barW, 1); g.fillStyle = faint; }
     g.font = '10px ui-monospace, monospace'; g.textAlign = 'left'; g.fillStyle = faint;
     g.fillText(L.barW < 130 ? 'Total, kWh/m²' : 'Total so far, kWh/m²', L.barX, 10);
     // the months

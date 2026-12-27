@@ -1569,7 +1569,7 @@ function paintSearchMark(r) {
 }
 
 // the Charts tab's first chart (js/ui/charts.js): its year is the clock's; a click on a month sets the clock
-var sunChart = new SunlightChart($('chartSun'), () => civil(new Date(state.simMs), true).y, ms => setTime(ms));
+var sunChart = new SunlightChart($('chartSun'), () => civil(new Date(state.simMs), true).y, ms => setTime(ms), () => civil(new Date(state.simMs), true).m - 1);
 var iceChart = new SeaIceChart($('chartIce'), () => civil(new Date(state.simMs), true).m - 1, m => {
   const c = civil(new Date(state.simMs), true); setTime(Date.UTC(c.y, m, 15, 12));
 });
