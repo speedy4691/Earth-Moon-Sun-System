@@ -654,6 +654,7 @@ function frame(now) {
   view.update(disp, drawnExtent(view.focus), maxDistance());
   pinPanStep();
   sunFixStep();
+  rideStep();
   if (ortho) camera.updateProjectionMatrix();   // its size follows the distance
   const cardK = cardFade();
   applyShift(dt);
@@ -923,6 +924,7 @@ function sunFixStep() {
 }
 function setSunFix(on) {
   sunFix = on; sunFixDir = null;
+  if (on && ride) setRide(false, true);
   $('sunFixBtn').setAttribute('aria-pressed', on);
   if (on && !view.lock) { view.lock = true; view.glide(); paintToggles(); }
   toast(on ? 'Sun fixed: the view now turns with the Sun' : 'Sun fixed off: the view stays turned to the stars');
@@ -933,6 +935,41 @@ function setOrtho(on) {
   $('orthoBtn').setAttribute('aria-pressed', on);
   camera.updateProjectionMatrix(); wake();
 }
+// Views → Ride with Earth: the camera turns with the Earth, so it stays over the same place (on the
+// ground at the pin after Views → Pin, or anywhere further out) while the stars and the Sun wheel past,
+// as they do for someone standing there. Each frame the camera, its target and its up turn by Earth's
+// rotation since the last frame, about Earth's centre. Like Sun fixed it needs Lock, and Earth in focus.
+let ride = false, rideQ = null;
+function earthQuat(ms) {
+  const at = sky.earthFixed(ms), x = at(0, 0), z = at(90, 0), y = z.clone().cross(x);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+function rideStep() {
+  if (!ride) return;
+  if (state.view !== 'space' || view.focus !== 'Earth') { if (view.focus !== 'Earth') setRide(false); rideQ = null; return; }
+  const q = earthQuat(state.simMs);
+  if (rideQ && !view.tween && !pinPan) {
+    const dq = q.clone().multiply(rideQ.clone().invert());
+    if (1 - Math.abs(dq.w) > 1e-15) {
+      camera.position.applyQuaternion(dq); view.controls.target.applyQuaternion(dq); camera.up.applyQuaternion(dq);
+      camera.lookAt(view.controls.target);
+    }
+  }
+  rideQ = q;
+}
+function setRide(on, quiet = false) {
+  ride = on; rideQ = null;
+  $('rideBtn').setAttribute('aria-pressed', on);
+  if (on) {
+    if (sunFix) setSunFix(false);
+    if (view.focus !== 'Earth') select('Earth', true);
+    if (!view.lock) { view.lock = true; paintToggles(); }
+  }
+  if (!quiet) toast(on ? 'Riding with the Earth: the view turns with it, over the same place' : 'Ride with Earth off');
+  wake();
+}
+$('rideBtn').addEventListener('click', () => setRide(!ride));
+
 // Views → Pin: the camera on the ground at the pin's foot, looking exactly along the pin's line (at the
 // Sun or Moon it aims at, or the way From Earth faces), with the place's up as the screen's up, so the
 // horizon is level. A flight brings the camera over the place first, then it comes down to the ground.
@@ -962,7 +999,7 @@ function pinPanStep() {
   c.position.lerpVectors(pinPan.fromC, eye, e); t.lerpVectors(pinPan.fromT, look, e);
   c.up.lerpVectors(pinPan.fromUp, up, e).normalize();
   c.lookAt(t); c.updateMatrixWorld();
-  if (k >= 1) pinPan = null;
+  if (k >= 1) { pinPan = null; if (!ride) setRide(true, true); }
   wake();
 }
 
@@ -2377,6 +2414,7 @@ function wire() {
       case 'o': case 'O': if (state.view === 'space') setOrtho(!ortho); break;
       case 'f': case 'F': if (state.view === 'space') setSunFix(!sunFix); break;
       case 'p': case 'P': if (state.view === 'space') pinView(); break;
+      case 'g': case 'G': if (state.view === 'space') setRide(!ride); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Escape':
         // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)
