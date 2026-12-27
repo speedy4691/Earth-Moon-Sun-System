@@ -253,8 +253,11 @@ export class SkyView {
   followAlt() { return this.frameAlt(this.follow === 'Sun' ? this.sunAlt : this.moonAlt); }
   /** the same, for something at altitude `alt` */
   frameAlt(alt) {
-    const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 };
-    return Math.max(Math.atan(f.hor * t) / RAD, alt - Math.atan(f.top * t) / RAD);
+    const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 }, h = Math.atan(f.hor * t) / RAD;
+    // below the horizon the view goes down with it, the body sliding from where it sat on the horizon
+    // to the middle of the view by 3h down (followed there too: see it through the Ground slider)
+    if (alt < 0) return alt + h * Math.max(0, 1 + alt / (3 * h));
+    return Math.max(h, alt - Math.atan(f.top * t) / RAD);
   }
 
   /** work out the local frame and where the Sun and the Moon are, for instant `ms` */
