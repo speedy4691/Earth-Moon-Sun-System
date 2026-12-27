@@ -21,6 +21,8 @@ const BEHIND = Float64Array.from({ length: N }, (_, i) => Math.PI * (1 - Math.co
 const MOON_MARKS = [
   { key: 'peri', text: 'Pg', title: 'Perigee: the Moon nearest Earth' },
   { key: 'aph', text: 'Apg', title: 'Apogee: the Moon farthest from Earth' },
+  { key: 'an', text: 'A.N', title: 'Ascending node: where the Moon crosses the ecliptic going north' },
+  { key: 'dn', text: 'D.N', title: 'Descending node: where the Moon crosses the ecliptic going south' },
 ];
 const MARKS = [
   { key: 'peri', text: 'Peri', title: 'Perihelion: Earth nearest the Sun' },
@@ -58,7 +60,8 @@ export class Orbits {
     // Marks on Earth's orbit: perihelion and aphelion (the drawn ellipse's own ends), and where Earth
     // is at the equinoxes and solstices of the year shown, with short names (labels placed by
     // main.js from `this.marks`). Ticks across the orbit, in the plane, a few % of its drawn radius.
-    // The Moon's orbit has perigee and apogee the same way (its drawn ellipse's ends, about Earth).
+    // The Moon's orbit has perigee and apogee the same way (its drawn ellipse's ends, about Earth), and
+    // its ascending and descending nodes, where it crosses the plane of Earth's orbit.
     this.sets = {};
     for (const [body, list] of [['Earth', MARKS], ['Moon', MOON_MARKS]]) {
       const tg = new THREE.BufferGeometry();
@@ -131,10 +134,16 @@ export class Orbits {
     const year = new Date(Date.UTC(2000, 0, 1, 12) + snap.tt * 86400000).getUTCFullYear();
     const S = body === 'Earth' ? this.seasons(year) : null, set = this.sets[body], pos = set.ticks.geometry.attributes.position;
     const p = el.a * (1 - el.e * el.e);
+    // the nodes: the orbit's normal h = P × Q (ecliptic axes); the ascending node lies along
+    // ẑ × h, the ecliptic's pole crossed with it, and the descending node opposite
+    const hx = el.P[1] * el.Q[2] - el.P[2] * el.Q[1], hy = el.P[2] * el.Q[0] - el.P[0] * el.Q[2];
+    const nAN = Math.atan2(-hy * el.Q[0] + hx * el.Q[1], -hy * el.P[0] + hx * el.P[1]);
     set.marks.forEach((m, i) => {
       let nu;
       if (m.key === 'peri') nu = 0;
       else if (m.key === 'aph') nu = Math.PI;
+      else if (m.key === 'an') nu = nAN;
+      else if (m.key === 'dn') nu = nAN + Math.PI;
       else { const d = S[m.key].dir; nu = Math.atan2(d[0] * Q[0] + d[1] * Q[1] + d[2] * Q[2], d[0] * P[0] + d[1] * P[1] + d[2] * P[2]); m.ms = S[m.key].ms; }
       const r = p / (1 + el.e * Math.cos(nu)), cn = Math.cos(nu) * r, sn = Math.sin(nu) * r;
       const x = P[0] * cn + Q[0] * sn + off[0], y = P[1] * cn + Q[1] * sn + off[1], z = P[2] * cn + Q[2] * sn + off[2];
