@@ -664,7 +664,9 @@ function frame(now) {
   const origin = view.origin;
   // simulated time per rendered frame, for rotation blur and to hide bodies that would strobe
   const perFrame = rate() * frameDt;
-  bodies.showEquator = state.show.equator; bodies.showTropics = state.show.tropics; bodies.showPolar = state.show.polar; bodies.showTerminator = state.show.terminator; bodies.showClouds = state.show.clouds; bodies.refraction = state.show.refraction;
+  // standing on the ground (Views → Pin): the lines drawn on Earth would pass through the camera as huge bands
+  const ev0 = bodies.views.Earth, onGround = state.view === 'space' && ev0 && ev0.R && camera.position.distanceTo(ev0.group.position) < 1.05 * ev0.R;
+  bodies.showEquator = state.show.equator && !onGround; bodies.showTropics = state.show.tropics && !onGround; bodies.showPolar = state.show.polar && !onGround; bodies.showTerminator = state.show.terminator && !onGround; bodies.showClouds = state.show.clouds; bodies.refraction = state.show.refraction;
   bodies.update(snap, disp, origin, scale, perFrame);
   paintSunKey();
   for (const def of BODIES) {
@@ -931,39 +933,38 @@ function setOrtho(on) {
   $('orthoBtn').setAttribute('aria-pressed', on);
   camera.updateProjectionMatrix(); wake();
 }
-// Views → Pin: over the pin's shoulder, looking the way its line points, the pin upright. The camera
-// sits behind the place and above it (taken from the line's level part, so a body overhead still
-// leaves it on the near side), about 3 Earth radii out, looking at Earth's centre.
+// Views → Pin: the camera on the ground at the pin's foot, looking exactly along the pin's line (at the
+// Sun or Moon it aims at, or the way From Earth faces), with the place's up as the screen's up, so the
+// horizon is level. A flight brings the camera over the place first, then it comes down to the ground.
+let pinPan = null;
 function pinView() {
   if (state.view !== 'space') return;
   if (!state.show.pin) { state.show.pin = true; saveSettings(); paintToggles(); }
-  const up = sky.observer.clone().normalize(), a = sky.pinFace.geometry.attributes.position.array;
-  const aim = new THREE.Vector3(a[3] - a[0], a[4] - a[1], a[5] - a[2]).normalize();
-  let level = aim.clone().addScaledVector(up, -aim.dot(up));
-  if (level.lengthSq() < 1e-6) level = new THREE.Vector3(0, 1, 0).cross(up);   // straight up: any level way
-  level.normalize();
-  // behind the place, about 50° up and a little to the side, so the line and the stem don't overlap
-  const side = level.clone().cross(up);
-  const dir = up.clone().multiplyScalar(0.72).addScaledVector(level, -0.62).addScaledVector(side, 0.3).normalize();
-  const R = bodies.views.Earth.R;
   if (sunFix) setSunFix(false);
-  if (view.focus !== 'Earth') { select('Earth', false); view.setFocus('Earth', disp, { dist: 3.6 * R, dir, ms: 1300, upTo: up }); }
-  else view.flyTo(3.6 * R, { dir, ms: 1300, upTo: up });
-  pinPan = { dir, R };   // then centre on the pin (pinPanStep, once the flight is over)
-  wake(3000);
-}
-// after the flight: the view's centre moves from Earth's centre to the pin's foot, the camera 2.6 Earth
-// radii from it the same way, so the pin stands mid-screen with the ground falling away ahead of it
-let pinPan = null;
-function pinPanStep() {
-  if (!pinPan || view.tween || view.focus !== 'Earth') return;
-  const a = sky.pinStem.geometry.attributes.position.array, t = view.controls.target, c = view.camera;
-  const base = new THREE.Vector3(a[0], a[1], a[2]);
-  t.copy(base); c.position.copy(base).addScaledVector(pinPan.dir, 2.6 * pinPan.R);
-  view.controls.update();
-  pinPan = null; wake();
+  const up = sky.observer.clone().normalize(), R = bodies.views.Earth.R;
+  if (view.focus !== 'Earth') { select('Earth', false); view.setFocus('Earth', disp, { dist: 3.2 * R, dir: up, ms: 1200 }); }
+  else view.flyTo(3.2 * R, { dir: up, ms: 1200 });
+  pinPan = { t0: 0 };
+  wake(4000);
 }
 $('pinViewBtn').addEventListener('click', pinView);
+/** once the flight is over: down to the pin's foot over 0.9 s, then held there exactly */
+function pinPanStep() {
+  if (!pinPan || view.tween || view.focus !== 'Earth') return;
+  const a = sky.pinFace.geometry.attributes.position.array, s = sky.pinStem.geometry.attributes.position.array;
+  const up = sky.observer.clone().normalize(), R = bodies.views.Earth.R;
+  const base = new THREE.Vector3(s[0], s[1], s[2]);
+  const aim = new THREE.Vector3(a[3] - a[0], a[4] - a[1], a[5] - a[2]).normalize();
+  const eye = base.clone().addScaledVector(up, 0.002 * R), look = eye.clone().addScaledVector(aim, 2 * R);
+  const t = view.controls.target, c = view.camera, now = performance.now();
+  if (!pinPan.t0) pinPan = { t0: now, fromC: c.position.clone(), fromT: t.clone(), fromUp: c.up.clone() };
+  const k = Math.min(1, (now - pinPan.t0) / 900), e = k * k * (3 - 2 * k);
+  c.position.lerpVectors(pinPan.fromC, eye, e); t.lerpVectors(pinPan.fromT, look, e);
+  c.up.lerpVectors(pinPan.fromUp, up, e).normalize();
+  c.lookAt(t); c.updateMatrixWorld();
+  if (k >= 1) pinPan = null;
+  wake();
+}
 
 function stdView(k) {
   if (state.view !== 'space') return;
@@ -1349,6 +1350,14 @@ const moonEls = [];
 const MOON_TIER_PX = [55, 140, 280];   // the Moon's radius on screen for each tier
 const MOON_ORDER = MOON_FEATURES.map((f, i) => i).sort((a, b) => MOON_FEATURES[a][4] - MOON_FEATURES[b][4]);
 const _mp = new THREE.Vector3(), _md2 = new THREE.Vector3(), _mc = new THREE.Vector3();
+/** is a point hidden from the camera by Earth as drawn? */
+const _be = new THREE.Vector3();
+function behindEarth(p) {
+  const ev = bodies.views.Earth; if (!ev || !ev.group.visible) return false;
+  const d = _be.subVectors(p, camera.position), L = d.length(); d.divideScalar(L);
+  const oc = ev.group.position.clone().sub(camera.position), along = oc.dot(d);
+  return along > 0 && along < L && oc.lengthSq() - along * along < ev.R * ev.R;
+}
 function paintMoonNames(W, H) {
   const m = screenPos.find(p => p.name === 'Moon'), mv = bodies.views.Moon;
   const on = (state.show.moonNames || state.show.moonSites) && state.view === 'space' && m && m.onScreen && mv.group.visible && m.rpx > MOON_TIER_PX[0];
@@ -1363,7 +1372,7 @@ function paintMoonNames(W, H) {
       _md2.set(Math.cos(f) * Math.cos(l), Math.sin(f), -Math.cos(f) * Math.sin(l)).applyQuaternion(q);
       _mp.copy(c).addScaledVector(_md2, R * 1.002);
       _mc.subVectors(camera.position, _mp);
-      if (_mc.dot(_md2) > 0.12 * _mc.length()) {
+      if (_mc.dot(_md2) > 0.12 * _mc.length() && !behindEarth(_mp)) {
         const s = _mp.project(camera);
         x = (s.x + 1) / 2 * W; y = (1 - s.y) / 2 * H;
         if (s.z < 1 && x > 0 && x < W && y > 0 && y < H) {
