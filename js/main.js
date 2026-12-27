@@ -1000,7 +1000,8 @@ function paintPathLabels(put) {
 // the same kind of place on every step however the times shift with the seasons (and with daylight
 // saving). Each landing leaves a faint mark (the trail), labelled with its date where the month
 // changes. Time stays paused while locked (stepping is by hand). Only in the view from Earth.
-const LOCK_EVENTS = { rise: 'sunrise', set: 'sunset', noon: 'solar noon' };
+const LOCK_EVENTS = { rise: 'sunrise', set: 'sunset', noon: 'solar noon', mrise: 'moonrise', mset: 'moonset', mnoon: 'the Moon’s highest' };
+const lockMoon = k => k && k[0] === 'm';
 let lockTrail = [], lockTrailKey = '';
 const lockOn = () => state.lock && state.lock !== 'off' && state.view === 'earth';
 /** the event on the day of `ms` at the place (that day from local midnight by the Sun), or the next
@@ -1008,13 +1009,14 @@ const lockOn = () => state.lock && state.lock !== 'off' && state.view === 'earth
 function lockEventOn(ms, kind = state.lock) {
   const p = PLACES[sky.place], DAY = 86400000, o = new A.Observer(p.lat, p.lon, 0);
   const d0 = (Math.floor(ms / DAY + p.lon / 360) - p.lon / 360) * DAY;
+  const body = lockMoon(kind) ? A.Body.Moon : A.Body.Sun, k = lockMoon(kind) ? kind.slice(1) : kind;
   let ev = null;
   try {
-    ev = kind === 'noon' ? A.SearchHourAngle(A.Body.Sun, o, 0, A.MakeTime(new Date(d0)), 1).time
-      : A.SearchRiseSet(A.Body.Sun, o, kind === 'rise' ? 1 : -1, A.MakeTime(new Date(d0)), 200);
+    ev = k === 'noon' ? A.SearchHourAngle(body, o, 0, A.MakeTime(new Date(d0)), 1).time
+      : A.SearchRiseSet(body, o, k === 'rise' ? 1 : -1, A.MakeTime(new Date(d0)), 200);
   } catch { ev = null; }
   if (!ev) return null;
-  const eq = A.Equator(A.Body.Sun, ev, o, true, true), h = A.Horizon(ev, o, eq.ra, eq.dec, state.show.refraction !== false ? 'normal' : undefined);
+  const eq = A.Equator(body, ev, o, true, true), h = A.Horizon(ev, o, eq.ra, eq.dec, state.show.refraction !== false ? 'normal' : undefined);
   return { ms: ev.date.getTime(), az: h.azimuth, alt: h.altitude };
 }
 function lockStepTo(to, by) {
@@ -1044,7 +1046,10 @@ function setLock(kind) {
     // land on today's event and turn to face where it happens
     const e = lockEventOn(state.simMs);
     if (e) { setTime(e.ms); addTrail(e); }
-    if (kind === 'noon') faceSky(PLACES[sky.place].lat >= 0 ? 180 : 0, 100, 25);
+    const south = PLACES[sky.place].lat >= 0 ? 180 : 0;
+    if (kind === 'noon') faceSky(south, 100, 25);
+    else if (kind === 'mnoon') faceSky(south, 110, 30);
+    else if (lockMoon(kind)) faceSky(kind === 'mrise' ? 90 : 270, 110);   // the Moon's rising point swings wider than the Sun's
     else faceSunMarks(kind === 'rise');
   }
   paintTrailBtn(); hudDirty = true; wake();
@@ -1070,7 +1075,7 @@ function paintTrail(r) {
       let el = trailEls[i];
       if (!el) { el = trailEls[i] = document.createElement('span'); el.className = 'trail-mark'; el.innerHTML = '<i></i><b></b>'; $('trailMarks').append(el); }
       i++;
-      const alt = state.lock === 'noon' ? q.alt : 0;
+      const noonish = state.lock === 'noon' || state.lock === 'mnoon', alt = noonish ? q.alt : 0;
       const s = sky.project(sky.dir(alt, q.az), r), inside = s && s[0] > -20 && s[0] < r.w + 20 && s[1] > -20 && s[1] < r.h + 20;
       const ym = q.c.y * 12 + q.c.m;
       const label = sparse || ym !== lastM;
@@ -1087,7 +1092,7 @@ function paintTrail(r) {
         el.lastChild.hidden = row >= 4;
       }
       el.classList.toggle('now', Math.abs(q.ms - state.simMs) < 3600000);
-      el.classList.toggle('noon', state.lock === 'noon');
+      el.classList.toggle('noon', noonish); el.classList.toggle('moon', lockMoon(state.lock));
       el.style.transform = `translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px)`;
     }
   }

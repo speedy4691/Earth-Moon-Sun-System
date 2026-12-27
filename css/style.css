@@ -339,6 +339,12 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .link-btn { border: 0; background: none; padding: 0; font: inherit; letter-spacing: 0.04em; text-transform: none; color: var(--accent); cursor: pointer; }
 .link-btn:disabled { color: var(--text-3); opacity: 0.5; cursor: default; }
 .lock-seg { display: flex; }
+.lock-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.lock-row > span { width: 34px; font: 500 9.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.lock-off { width: 100%; }
+.trail-mark.moon i { background: rgb(225 230 245 / 0.8); box-shadow: 0 0 0 1px rgb(40 50 70 / 0.6), 0 0 4px rgb(190 200 230 / 0.5); }
+.trail-mark.moon.now i { background: rgb(230 235 250); box-shadow: 0 0 8px rgb(210 220 250); }
+.trail-mark.moon b { color: rgb(210 220 240 / 0.8); }
 .lock-seg button { flex: 1; padding: 5px 0; font-size: 9.5px; letter-spacing: 0.06em; }
 .lock-seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
 .lock-chip { margin-top: 6px; color: rgb(255 210 150); border-color: rgb(255 190 90 / 0.5); }
