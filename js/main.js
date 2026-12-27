@@ -1,6 +1,6 @@
 // Solar System: app state, main loop and controls.
 import * as THREE from '../vendor/three.min.js';
-import { snapshot, AU_KM } from './astro/ephemeris.js';
+import { snapshot, AU_KM, A } from './astro/ephemeris.js';
 import { BODIES, BY_NAME, CORE, meanRadius } from './data/bodies.js';
 // the Sun, Earth and the Moon always; the other planets and their moons with Show → Other planets
 const shownBody = name => CORE.has(name) || state.show.solarSystem;
@@ -49,7 +49,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -802,6 +802,7 @@ function renderSky() {
   paintMessier(r);
   paintSearchMark(r);
   paintPathLabels(put);
+  paintSunMarks(r);
   // clicked, the Moon's label also gives its phase and how much of it is lit
   const ml = moonOpen ? `Moon<br><span>${phaseName(sky.phase)} · ${Math.round(sky.lit * 100)}% lit</span>` : 'Moon';
   if ($('skyMoonLbl').innerHTML !== ml) $('skyMoonLbl').innerHTML = ml;
@@ -990,6 +991,71 @@ function paintPathLabels(put) {
   }
   for (const [k, el] of pathEls) if (!seen.has(k)) { el.remove(); pathEls.delete(k); }
 }
+// Where the Sun rises and sets on the horizon at the solstices and the equinox, for the place and the
+// clock's year (Show → Paths → Sunrise & sunset points): a half-Sun on the horizon with a short name,
+// ↑ rising, ↓ setting. The March and September equinoxes rise and set within a fraction of a degree
+// of each other, so one mark stands for both. Near the poles a solstice may have no sunrise.
+const SUN_MARK_SEASONS = [['jun', 'jun_solstice', 'Jun Sol', 'June solstice'], ['mar', 'mar_equinox', 'Equinox', 'equinoxes'], ['dec', 'dec_solstice', 'Dec Sol', 'December solstice']];
+let sunMarkKey = null, sunMarkList = [];
+function sunMarks() {
+  const p = PLACES[sky.place], y = civil(new Date(state.simMs), true).y, refr = state.show.refraction !== false;
+  const key = sky.place + '|' + y + '|' + refr;
+  if (key === sunMarkKey) return sunMarkList;
+  sunMarkKey = key; sunMarkList = [];
+  let s; try { s = A.Seasons(y); } catch { return sunMarkList; }
+  const o = new A.Observer(p.lat, p.lon, 0), DAY = 86400000;
+  for (const [k, prop, text, long] of SUN_MARK_SEASONS) {
+    const ms = s[prop].date.getTime(), d0 = (Math.floor(ms / DAY + p.lon / 360) - p.lon / 360) * DAY;   // that day, from local midnight by the Sun
+    for (const dir of [1, -1]) {
+      let ev = null;
+      try { ev = A.SearchRiseSet(A.Body.Sun, o, dir, A.MakeTime(new Date(d0)), 1); } catch { ev = null; }
+      if (!ev) continue;
+      const eq = A.Equator(A.Body.Sun, ev, o, true, true), h = A.Horizon(ev, o, eq.ra, eq.dec, refr ? 'normal' : undefined);
+      const c = calDate(ms);
+      sunMarkList.push({ key: k + dir, rise: dir > 0, az: h.azimuth, text: (dir > 0 ? '↑ ' : '↓ ') + text,
+        title: `${dir > 0 ? 'Sunrise' : 'Sunset'} at the ${long}${k === 'mar' ? '' : ', ' + c.d + ' ' + MON[c.m - 1] + ' ' + yearText(c.y)}: azimuth ${Math.round(h.azimuth)}° (click to face it)` });
+    }
+  }
+  return sunMarkList;
+}
+const sunMarkEls = new Map();
+function paintSunMarks(r) {
+  const list = state.show.sunMarks ? sunMarks() : [], seen = new Set();
+  for (const m of list) {
+    seen.add(m.key);
+    let el = sunMarkEls.get(m.key);
+    if (!el) {
+      el = document.createElement('button'); el.type = 'button'; el.className = 'sun-mark';
+      el.innerHTML = '<span></span><i></i>';
+      el.addEventListener('click', () => faceSky(+el.dataset.az, 60));
+      $('sunMarks').append(el); sunMarkEls.set(m.key, el);
+    }
+    if (el.firstChild.textContent !== m.text) { el.firstChild.textContent = m.text; el.title = m.title; el.classList.toggle('set', !m.rise); }
+    el.dataset.az = m.az;
+    const q = sky.project(sky.dir(0, m.az), r), inside = q && q[0] > -40 && q[0] < r.w + 40 && q[1] > -40 && q[1] < r.h + 40;
+    el.style.display = inside ? '' : 'none';
+    if (inside) el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -100%)`;
+  }
+  for (const [k, el] of sunMarkEls) if (!seen.has(k)) { el.remove(); sunMarkEls.delete(k); }
+}
+/** turn the view from Earth to an azimuth, just above the horizon, at a field of view */
+function faceSky(az, fov) {
+  sky.az = az; sky.alt = 8; sky.fov = fov;
+  $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false);
+  paintSky(); wake();
+}
+/** face the sunrise (or sunset) marks: centred on the equinox's, wide enough for both solstices' */
+function faceSunMarks(rise) {
+  if (!state.show.sunMarks) { state.show.sunMarks = true; saveSettings(); paintToggles(); }
+  const l = sunMarks().filter(m => m.rise === rise);
+  if (!l.length) { toast(`The Sun doesn't ${rise ? 'rise' : 'set'} at ${sky.place} on these dates`); return; }
+  const eq = l.find(m => m.key.startsWith('mar')) || l[0];
+  const spread = Math.max(...l.map(m => Math.abs(((m.az - eq.az + 540) % 360) - 180)));
+  faceSky(eq.az, Math.min(120, Math.max(50, 2 * spread + 30)));
+}
+$('faceSunrise').addEventListener('click', () => faceSunMarks(true));
+$('faceSunset').addEventListener('click', () => faceSunMarks(false));
+
 function paintMoonDark() {
   const x = state.moonDark;
   sky.moonU.uDark.value = x; $('moonDark').value = x;
@@ -1292,7 +1358,7 @@ function wireSky() {
   const v = $('skyView'), pts = new Map();
   let press = null;   // where a single press began, to tell a click from a drag
   v.addEventListener('pointerdown', e => {
-    if (e.target.closest('#searchMarkClear')) return;   // (captured, its click never came)
+    if (e.target.closest('#searchMarkClear, .sun-mark')) return;   // (captured, its click never came)
     v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); press = pts.size === 1 ? [e.clientX, e.clientY] : null; });
   v.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
