@@ -1607,8 +1607,14 @@ function wireSky() {
   $('placeBtn').addEventListener('click', () => placeMenu($('placeMenu').hidden));
   // a click elsewhere closes the list
   document.addEventListener('pointerdown', e => { if (!$('placeMenu').hidden && !e.target.closest('.place-pick')) placeMenu(false); }, true);
-  $('skyFollow').addEventListener('click', () => { sky.follow = 'Moon'; sky.az = null; sky.alt = 20; paintSky(); });
-  $('skyFollowSun').addEventListener('click', () => { sky.follow = 'Sun'; sky.az = null; sky.alt = 20; paintSky(); });
+  // clicking the lit one again lets go: the view stays where it is, no longer turning with the body
+  const follow = body => {
+    if (sky.az === null && sky.follow === body) { sky.alt = sky.followAlt(); sky.az = sky.facing; }
+    else { sky.follow = body; sky.az = null; sky.alt = 20; }
+    paintSky(); wake();
+  };
+  $('skyFollow').addEventListener('click', () => follow('Moon'));
+  $('skyFollowSun').addEventListener('click', () => follow('Sun'));
   $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
