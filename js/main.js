@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { snapshot, AU_KM, A } from './astro/ephemeris.js';
 import { BODIES, BY_NAME, CORE, meanRadius } from './data/bodies.js';
 // the Sun, Earth and the Moon always; the other planets and their moons with Show → Other planets
-const shownBody = name => CORE.has(name) || state.show.solarSystem;
+const shownBody = name => name === 'Moon' ? state.show.moon !== false : CORE.has(name) || state.show.solarSystem;   // the Moon: Show → View → Moon
 import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
@@ -51,7 +51,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moon: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -1364,6 +1364,7 @@ function paintLagrange(W, H) {
   const placed = [];
   LAG.forEach((L, i) => {
     let el = lagEls[i];
+    if (L.sys === 'em' && !shownBody('Moon')) { if (el) el.style.display = 'none'; return; }
     if (!el) { el = lagEls[i] = document.createElement('span'); el.className = 'lag-lbl ' + L.sys; el.textContent = L.text; el.title = L.title; $('lagLbls').append(el); }
     _lp.copy(pos[L.key]).sub(new THREE.Vector3(o[0], o[1], o[2]));
     const toP = _lp.clone().sub(camera.position), dist = toP.length();
@@ -2290,7 +2291,8 @@ function wire() {
     if (k === 'lock') { view.lock = !view.lock; if (view.lock) view.glide(); else if (sunFix) setSunFix(false); }
     else state.show[k] = !state.show[k];
     if (k === 'moons') paintList();
-    paintToggles();
+    if (k === 'moon' && !state.show.moon && (view.focus === 'Moon' || state.selected === 'Moon')) select('Earth', true);   // hidden: off it
+    paintToggles(); wake();
   });
   // Body info: a change starts afresh, the panel folded (or not shown)
   for (const b of document.querySelectorAll('[data-leap]')) b.addEventListener('click', () => { setCal(state.calendar === 'none' ? 'greg' : 'none'); paintToggles(); });
