@@ -412,12 +412,18 @@ export class SkyView {
       let best = Math.cos(Math.max(3, this.fov * 0.25) * RAD);
       for (const k in bodies) { const b = bodies[k], d = b.dir.dot(look); if (d > best) { best = d; aim = b; } }
     }
+    // The line starts on the ground (at the stem's foot), so with the body on the horizon it runs
+    // along the surface. It goes the body's real way (light from far off comes in parallel, as the
+    // day side is lit) when that way still reaches the body as drawn: the Sun, almost always. The Moon
+    // is drawn far nearer than it is, so the real way can miss it: then the line goes to its centre.
     let end;
     if (aim) {
-      const v = aim.pos.clone().sub(top), len = v.length();
-      end = top.clone().addScaledVector(v.normalize(), Math.max(0.7 * R, len - aim.R));
+      const v = aim.pos.clone().sub(base), len = v.length(), along = v.dot(aim.dir);
+      const hits = along > 0 && v.lengthSq() - along * along < 0.8 * aim.R * aim.R;
+      const way = hits ? aim.dir.clone().normalize() : v.normalize();
+      end = base.clone().addScaledVector(way, Math.max(0.7 * R, (hits ? along : len) - aim.R));
     } else end = top.clone().addScaledVector(look, 2 * R);
-    this.pinFace.geometry.setFromPoints([top, end]);
+    this.pinFace.geometry.setFromPoints([aim ? base : top, end]);
   }
 
   /** draw into the rectangle `r` (CSS pixels from the canvas's top left) */
