@@ -12,6 +12,7 @@ import { SkyView, PLACES, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
 import { SunlightChart } from './ui/charts.js';
+import { SeaIceChart } from './ui/seaice.js';
 import { MESSIER } from './data/messier.js';
 import { CITIES } from './data/cities.js';
 import { MOON_FEATURES } from './data/moon-features.js';
@@ -1569,6 +1570,18 @@ function paintSearchMark(r) {
 
 // the Charts tab's first chart (js/ui/charts.js): its year is the clock's; a click on a month sets the clock
 var sunChart = new SunlightChart($('chartSun'), () => civil(new Date(state.simMs), true).y, ms => setTime(ms));
+var iceChart = new SeaIceChart($('chartIce'), () => civil(new Date(state.simMs), true).m - 1, m => {
+  const c = civil(new Date(state.simMs), true); setTime(Date.UTC(c.y, m, 15, 12));
+});
+let chartTab = 'sun';
+function showChartTab(k) {
+  chartTab = k;
+  for (const b of document.querySelectorAll('[data-chart-tab]')) b.setAttribute('aria-pressed', b.dataset.chartTab === k);
+  for (const e of document.querySelectorAll('[data-chart-lead]')) e.hidden = e.dataset.chartLead !== k;
+  $('chartSun').hidden = k !== 'sun'; $('chartIce').hidden = k !== 'ice';
+  if (k === 'sun') { iceChart.close(); sunChart.open(); } else { sunChart.close(); iceChart.open(); }
+}
+for (const b of document.querySelectorAll('[data-chart-tab]')) b.addEventListener('click', () => showChartTab(b.dataset.chartTab));
 function setView(v) {
   state.view = v;
   const earth = v === 'earth';
@@ -2085,6 +2098,7 @@ function openSheet(id) {
 }
 function closeSheets({ keepPanel = false } = {}) {
   if (sunChart) sunChart.close();   // (var: may run before it is made)
+  if (iceChart) iceChart.close();
   for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
   paintSheetBtns();
   const u = unfoldAfterSheet;
@@ -2354,7 +2368,7 @@ function wire() {
   window.addEventListener('pointerdown', e => { if (whenOpen && !e.target.closest('#whenForm, #whenBtn')) setWhenOpen(false); }, true);
   $('badge').addEventListener('click', () => { openSheet('guide'); $('guideAccuracy').open = true; $('guideAccuracy').scrollIntoView({ block: 'start' }); });
   $('guideBtn').addEventListener('click', () => $('guide').hidden ? openSheet('guide') : closeSheets());
-  $('chartsBtn').addEventListener('click', () => { if ($('charts').hidden) { openSheet('charts'); sunChart.open(); } else closeSheets(); });
+  $('chartsBtn').addEventListener('click', () => { if ($('charts').hidden) { openSheet('charts'); showChartTab(chartTab); } else closeSheets(); });
   // a press outside the open sheet closes it (its own button toggles it instead)
   document.addEventListener('pointerdown', e => {
     const s = openSheetEl();
