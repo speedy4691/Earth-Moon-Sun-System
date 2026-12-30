@@ -248,7 +248,8 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .follow-pair .btn { flex: 1; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .follow-pair .btn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); }
 /* on phones, "Moon" and "Sun" alone, with a ◎ for following */
-@media (max-width: 520px) { .follow-pair .fw { display: none; } .follow-pair .btn::before { content: '◎ '; } }
+@media (max-width: 520px) { .follow-pair .fw { display: none; } .follow-pair .btn::before { content: '◎ '; } .follow-pair #skyWhole::before { content: '◯ '; } #placeBtn .kicker { display: none; } }
+
 .place-pick { position: relative; display: flex; }
 #placeBtn { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 #placeBtn .kicker { font-size: 10px; color: var(--text-3); }

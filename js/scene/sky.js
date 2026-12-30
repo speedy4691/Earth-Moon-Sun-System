@@ -95,6 +95,34 @@ export class SkyView {
     this.quad.frustumCulled = false;
     this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // The whole sky (fisheye): looking straight up, the horizon a circle round the edge, north at the
+    // top and east on the left, as on a star chart held overhead; altitude falls off evenly from the
+    // middle (90°) to the edge (0°) (an equidistant fisheye). The sky is drawn into the six faces of a
+    // cube around the observer, then the circle is read out of the cube.
+    this.fisheye = false;
+    this.fishU = { tCube: { value: null }, uZen: { value: this.zen }, uNorth: { value: this.north }, uWest: { value: this.west }, uAsp: { value: 1 }, uR: { value: 0.9 }, uC: { value: new THREE.Vector2() } };
+    this.fishQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.fishU, depthTest: false, depthWrite: false,
+      vertexShader: /* glsl */`varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: /* glsl */`
+        uniform samplerCube tCube; uniform vec3 uZen, uNorth, uWest; uniform float uAsp, uR; uniform vec2 uC;
+        varying vec2 vN;
+        void main() {
+          vec2 p = vec2((vN.x - uC.x) * uAsp, vN.y - uC.y) / uR;
+          float r = length(p);
+          if (r > 1.0) {
+            float ring = 1.0 - smoothstep(0.0, 0.012, r - 1.0);   // the horizon, a faint ring
+            gl_FragColor = vec4(vec3(0.03, 0.035, 0.05) + ring * vec3(0.35, 0.33, 0.28), 1.0);
+            return;
+          }
+          float alt = (1.0 - r) * 1.5707963, az = atan(-p.x, p.y);   // north up, east left
+          vec3 d = uZen * sin(alt) + cos(alt) * (uNorth * cos(az) - uWest * sin(az));
+          gl_FragColor = textureCube(tCube, d);
+        }`,
+    }));
+    this.fishQuad.frustumCulled = false;
+    this.fishScene = new THREE.Scene(); this.fishScene.add(this.fishQuad);
+    this.cubeRT = null; this.cubeCam = null;
 
     // the Sun: a bright disc with a soft glow
     const g = document.createElement('canvas'); g.width = g.height = 128;
@@ -451,6 +479,7 @@ export class SkyView {
     // a sprite, flat to the screen, so it is only too large (1/cos θ), never stretched: scaled by cos θ.
     const fwd = cam.getWorldDirection(_f);
     const keepRound = (dir) => {
+      if (this.fisheye) return { c: 1, rad: null };   // drawn into the cube's faces, read out undistorted enough
       const c = Math.max(0.2, fwd.dot(dir)), rad = _r.copy(fwd).addScaledVector(dir, -fwd.dot(dir));
       return { c, rad: rad.lengthSq() > 1e-12 ? rad.normalize() : null };
     };
@@ -481,6 +510,7 @@ export class SkyView {
     for (const k of ['position', 'aSize', 'aA']) g.attributes[k].needsUpdate = true;
     this.planetU.uPx.value = renderer.getPixelRatio();
 
+    if (this.fisheye) { this.renderFisheye(renderer, stars, r, canvasH, 1 - day); return; }
     renderer.setScissorTest(true);
     renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);
     renderer.setViewport(r.x, canvasH - r.y - r.h, r.w, r.h);
@@ -512,8 +542,52 @@ export class SkyView {
     return out;
   }
 
+  /** the circle in the panel (CSS px): centre and radius; fishArea (from the page) keeps it clear of the controls */
+  fishCircle(r) {
+    const a = this.fishArea || { top: 0, bottom: r.h };
+    const R = Math.max(60, Math.min(0.46 * r.w, (a.bottom - a.top) / 2));
+    return { x: r.w / 2, y: (a.top + a.bottom) / 2, R };
+  }
+
+  renderFisheye(renderer, stars, r, canvasH, night) {
+    const C = this.fishCircle(r), Rpx = C.R, dpr = renderer.getPixelRatio();
+    const S = Math.min(2048, Math.max(256, Math.ceil(1.3 * 4 * Rpx * dpr / Math.PI / 128) * 128));   // about a cube pixel to a screen pixel
+    if (!this.cubeRT || this.cubeRT.width !== S) {
+      if (this.cubeRT) this.cubeRT.dispose();
+      this.cubeRT = new THREE.WebGLCubeRenderTarget(S, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      this.cubeCam = new THREE.CubeCamera(0.05, 20, this.cubeRT);
+    }
+    const cc = this.cubeCam;
+    if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
+    cc.position.set(0, 0, 0); cc.updateMatrixWorld(true);
+    const prev = renderer.getRenderTarget(), auto = renderer.autoClear;
+    renderer.setScissorTest(false);
+    for (let i = 0; i < 6; i++) {
+      const cam = cc.children[i];
+      renderer.setRenderTarget(this.cubeRT, i); renderer.clear();
+      this.quadU.uM.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
+      this.quadU.uPass.value = 0; renderer.render(this.quadScene, this.quadCam);
+      stars.renderSky(renderer, cam, S / dpr, night);
+      renderer.render(this.scene, cam);
+    }
+    renderer.setRenderTarget(prev); renderer.autoClear = auto;
+    renderer.setScissorTest(true);
+    renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);
+    renderer.setViewport(r.x, canvasH - r.y - r.h, r.w, r.h);
+    renderer.clear();
+    this.fishU.tCube.value = this.cubeRT.texture; this.fishU.uAsp.value = r.w / r.h; this.fishU.uR.value = 2 * Rpx / r.h; this.fishU.uC.value.set(2 * C.x / r.w - 1, 1 - 2 * C.y / r.h);
+    renderer.render(this.fishScene, this.quadCam);
+    renderer.setScissorTest(false);
+  }
+
   /** screen position in the panel (CSS px) of a direction, or null if behind the camera */
   project(v, r) {
+    if (this.fisheye) {
+      const { alt, az } = this.altAz(v);
+      if (alt < -12) return null;
+      const C = this.fishCircle(r), R = C.R * (90 - alt) / 90, a = az * RAD;
+      return [C.x - R * Math.sin(a), C.y - R * Math.cos(a)];
+    }
     const p = v.clone().multiplyScalar(D).project(this.camera);
     if (p.z > 1 || p.z < -1) return null;
     return [(p.x + 1) / 2 * r.w, (1 - p.y) / 2 * r.h];
