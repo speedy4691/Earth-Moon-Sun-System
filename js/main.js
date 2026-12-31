@@ -761,7 +761,8 @@ function frame(now) {
 // A picture of the view (the 3D or sky canvas, with the labels over it drawn in as text) kept in a
 // small window that stays while the view changes, to compare one moment with another. Taken at the
 // end of the next frame, right after drawing, while the canvas still holds the picture.
-let snapWant = false;
+let snapWant = false, snapFull = null, snapCur = null;   // the whole picture, and the one shown (maybe cropped)
+function snapShow(c) { snapCur = c; $('snapImg').src = c.toDataURL('image/jpeg', 0.88); }
 function takeSnapshot() {
   const cv = renderer.domElement, cr = cv.getBoundingClientRect(), dpr = renderer.getPixelRatio();
   const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
@@ -785,17 +786,55 @@ function takeSnapshot() {
   g.shadowBlur = 0;
   const c = civil(new Date(state.simMs), true);
   $('snapTitle').textContent = `${state.view === 'space' ? 'Space' : sky.place} · ${c.d} ${MON[c.m - 1]} ${yearText(c.y)} · ${$('clock').textContent}`;
-  $('snapImg').src = out.toDataURL('image/jpeg', 0.88);
+  snapFull = out; snapShow(out);
+  $('snapUncrop').hidden = true;
   const box = $('snap'); box.hidden = false; box.classList.remove('folded');
 }
 function snapStep() { if (snapWant) { snapWant = false; try { takeSnapshot(); } catch (e) { toast('Could not take the snapshot'); } } }
 $('snapBtn').addEventListener('click', () => { snapWant = true; wake(); });
 $('snapClose').addEventListener('click', () => { $('snap').hidden = true; });
 $('snapFold').addEventListener('click', () => $('snap').classList.toggle('folded'));
-$('snapSize').addEventListener('click', () => {
-  const b = $('snap'), n = b.classList.contains('s1') ? 2 : b.classList.contains('s3') ? 1 : 3;
-  b.classList.remove('s1', 's3'); if (n !== 2) b.classList.add('s' + n);
-});
+// corners: the opposite corner stays put; the width follows the pointer, the height the picture's shape
+for (const h of document.querySelectorAll('.snap-corner')) {
+  let d = null;
+  h.addEventListener('pointerdown', e => { const r = $('snap').getBoundingClientRect(); d = { x: e.clientX, r }; h.setPointerCapture(e.pointerId); e.stopPropagation(); });
+  h.addEventListener('pointermove', e => {
+    if (!d) return;
+    const c = h.dataset.c, box = $('snap'), { r } = d, west = c[1] === 'w', north = c[0] === 'n';
+    const w = Math.max(140, Math.min(innerWidth - 8, r.width + (west ? d.x - e.clientX : e.clientX - d.x)));
+    box.style.width = w + 'px';
+    const h2 = box.getBoundingClientRect().height;
+    box.style.left = (west ? r.right - w : r.left) + 'px';
+    box.style.top = (north ? r.bottom - h2 : r.top) + 'px';
+  });
+  h.addEventListener('pointerup', () => { d = null; });
+}
+// crop: ✂, then a box dragged over the picture; ↺ goes back to the whole picture
+{
+  const pic = $('snapPic'), sel = $('snapSel'); let a = null;
+  $('snapCrop').addEventListener('click', () => { pic.classList.toggle('cropping'); sel.hidden = true; });
+  $('snapUncrop').addEventListener('click', () => { if (snapFull) { snapShow(snapFull); $('snapUncrop').hidden = true; } });
+  const at = e => { const r = pic.getBoundingClientRect(); return [Math.max(0, Math.min(r.width, e.clientX - r.left)), Math.max(0, Math.min(r.height, e.clientY - r.top)), r]; };
+  pic.addEventListener('pointerdown', e => { if (!pic.classList.contains('cropping')) return; e.preventDefault(); a = at(e); pic.setPointerCapture(e.pointerId); sel.hidden = false; Object.assign(sel.style, { left: a[0] + 'px', top: a[1] + 'px', width: '0px', height: '0px' }); });
+  pic.addEventListener('pointermove', e => {
+    if (!a) return;
+    const b = at(e);
+    Object.assign(sel.style, { left: Math.min(a[0], b[0]) + 'px', top: Math.min(a[1], b[1]) + 'px', width: Math.abs(b[0] - a[0]) + 'px', height: Math.abs(b[1] - a[1]) + 'px' });
+  });
+  pic.addEventListener('pointerup', e => {
+    if (!a) return;
+    const b = at(e), r = a[2], x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
+    a = null; sel.hidden = true; pic.classList.remove('cropping');
+    if (w < 8 || h < 8 || !snapCur) return;
+    const k = snapCur.width / r.width, c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(snapCur, x0 * k, y0 * k, w * k, h * k, 0, 0, c.width, c.height);
+    // the window keeps its width? no: its area, roughly, so a small crop doesn't blow up huge
+    const box = $('snap'), bw = box.getBoundingClientRect().width;
+    box.style.width = Math.max(160, Math.min(bw, bw * Math.sqrt(w / r.width) * 1.15)) + 'px';
+    snapShow(c); $('snapUncrop').hidden = false;
+  });
+}
 { // dragged by its top bar
   const head = $('snapHead'), box = $('snap'); let d = null;
   head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const r = box.getBoundingClientRect(); d = [e.clientX - r.left, e.clientY - r.top]; head.setPointerCapture(e.pointerId); });

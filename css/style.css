@@ -766,11 +766,22 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 
 /* Snapshot: a kept picture of the view, in a window that stays */
 .snap { position: absolute; left: 16px; top: 190px; z-index: 30; width: 34vw; min-width: 200px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgb(0 0 0 / 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.snap.s1 { width: 24vw; } .snap.s3 { width: 50vw; }
 .snap-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; cursor: grab; touch-action: none; user-select: none; }
 .snap-title { flex: 1; font: 500 10px/1.2 var(--mono); letter-spacing: 0.06em; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snap-head button { border: 0; background: none; color: var(--text-2); font: 500 14px/1 var(--mono); width: 24px; height: 22px; cursor: pointer; }
 .snap-head button:hover { color: var(--text); }
 .snap img { display: block; width: 100%; height: auto; }
 .snap.folded img { display: none; } .snap.folded { width: auto; min-width: 180px; }
-@media (max-width: 520px) { .snap { width: 70vw; top: 120px; left: 8px; } .snap.s1 { width: 50vw; } .snap.s3 { width: 94vw; } }
+@media (max-width: 520px) { .snap { width: 70vw; top: 120px; left: 8px; } }
+.snap-pic { position: relative; }
+.snap-pic.cropping { cursor: crosshair; touch-action: none; }
+.snap-pic.cropping::after { content: 'Drag over the part to keep'; position: absolute; left: 6px; top: 6px; font: 500 10px/1 var(--mono); color: #fff; background: rgb(0 0 0 / 0.6); padding: 3px 5px; pointer-events: none; }
+.snap-sel { position: absolute; border: 1.5px dashed #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45); pointer-events: none; }
+.snap-pic { overflow: hidden; }
+.snap-corner { position: absolute; width: 14px; height: 14px; touch-action: none; z-index: 2; }
+.snap-corner::after { content: ''; position: absolute; width: 7px; height: 7px; border: 1.5px solid var(--text-2); }
+.snap-corner.nw { left: -5px; top: -5px; cursor: nwse-resize; } .snap-corner.nw::after { left: 3px; top: 3px; border-right: 0; border-bottom: 0; }
+.snap-corner.ne { right: -5px; top: -5px; cursor: nesw-resize; } .snap-corner.ne::after { right: 3px; top: 3px; border-left: 0; border-bottom: 0; }
+.snap-corner.sw { left: -5px; bottom: -5px; cursor: nesw-resize; } .snap-corner.sw::after { left: 3px; bottom: 3px; border-right: 0; border-top: 0; }
+.snap-corner.se { right: -5px; bottom: -5px; cursor: nwse-resize; } .snap-corner.se::after { right: 3px; bottom: 3px; border-left: 0; border-top: 0; }
+.snap.folded .snap-corner { display: none; }
