@@ -51,7 +51,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moon: true, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moon: true, zenith: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -762,6 +762,52 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = az => COMPASS[Math.round(az / 45) % 8];
 let skyNoteAt = 0, moonOpen = false;   // moonOpen: the Moon's label shows its phase (a click on the Moon)
 const gridEls = new Map();   // the grids' labels, made as first needed
+// Show → View → Zenith over a day: where "straight up" at the place points as Earth turns through a
+// day. The line from Earth's centre out through the place sweeps a cone around Earth's axis, opening
+// 90° − latitude from the pole on the place's side (flat, the equator's plane, at the equator); its
+// rim meets the sky along the circle of declination equal to the latitude: the stars that pass
+// overhead. Drawn out to 5 Earth radii, fading, with the line through the place now brighter.
+const ZEN_L = 5;   // the cone's length, in Earth radii
+const zenith = new THREE.Group(); zenith.visible = false; scene.add(zenith);
+let zenithLat = null;
+const zenMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { uCol: { value: new THREE.Color(0x7fd6c8) } },
+  vertexShader: /* glsl */`attribute float aS; varying float vS; void main() { vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`uniform vec3 uCol; varying float vS; void main() { gl_FragColor = vec4(uCol, 0.22 * (1.0 - vS) * smoothstep(0.0, 0.08, vS)); }`,
+});
+const zenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fd6c8, transparent: true, opacity: 0.35 }));
+const zenNow = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x9ff0e2, transparent: true, opacity: 0.8 }));
+zenith.add(zenRim, zenNow);
+/** the cone for a latitude (degrees), in a frame with +Y along Earth's axis, unit Earth radius */
+function buildZenith(lat) {
+  if (zenith.userData.surf) { zenith.remove(zenith.userData.surf); zenith.userData.surf.geometry.dispose(); }
+  const a = (90 - lat) * Math.PI / 180, N = 96, M = 12, pos = [], s = [], idx = [];
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const f = i / N * 2 * Math.PI, d = j / M * ZEN_L;
+    pos.push(d * Math.sin(a) * Math.cos(f), d * Math.cos(a), d * Math.sin(a) * Math.sin(f)); s.push(j / M);
+  }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const k = j * (N + 1) + i; idx.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 1)); g.setIndex(idx);
+  const surf = new THREE.Mesh(g, zenMat); surf.renderOrder = 3; zenith.add(surf); zenith.userData.surf = surf;
+  const rim = []; for (let i = 0; i < N; i++) { const f = i / N * 2 * Math.PI; rim.push(ZEN_L * Math.sin(a) * Math.cos(f), ZEN_L * Math.cos(a), ZEN_L * Math.sin(a) * Math.sin(f)); }
+  zenRim.geometry.dispose(); zenRim.geometry = new THREE.BufferGeometry(); zenRim.geometry.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3));
+  zenithLat = lat;
+}
+const _zq = new THREE.Quaternion(), _zy = new THREE.Vector3(0, 1, 0), _zo = new THREE.Vector3();
+function placeZenith() {
+  const ev = bodies.views.Earth;
+  zenith.visible = state.view === 'space' && !!state.show.zenith && ev && ev.group.visible;
+  if (!zenith.visible) return;
+  const lat = PLACES[sky.place].lat;
+  if (lat !== zenithLat) buildZenith(lat);
+  const pole = sky.earthFixed(state.simMs)(90, 0).normalize();
+  zenith.position.copy(ev.group.position); zenith.scale.setScalar(ev.R);
+  zenith.quaternion.copy(_zq.setFromUnitVectors(_zy, pole));
+  // the line through the place now, in the cone's own frame
+  _zo.copy(sky.observer).normalize().applyQuaternion(_zq.clone().invert());
+  zenNow.geometry.setFromPoints([new THREE.Vector3(), _zo.multiplyScalar(ZEN_L)]);
+}
 // the pin on the 3D Earth is kept where the place is in both views; the sky is drawn in the second
 function renderSky() {
   sky.update(state.simMs, bodies.views.Moon.orient.quaternion);
@@ -773,6 +819,7 @@ function renderSky() {
     sky.placePin(bodies.views.Earth.group.position, bodies.views.Earth.R, aims);
   }
   sky.pin.visible = state.view === 'space' && state.show.pin && bodies.views.Earth.group.visible;
+  placeZenith();
   if (state.view !== 'earth') return;
   const cr = renderer.domElement.getBoundingClientRect(), r = { x: 0, y: 0, w: cr.width, h: cr.height };
   if (r.w < 2 || r.h < 2) return;
