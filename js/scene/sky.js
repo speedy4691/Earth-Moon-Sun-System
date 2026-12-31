@@ -95,28 +95,27 @@ export class SkyView {
     this.quad.frustumCulled = false;
     this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    // The whole sky (fisheye): looking straight up, the horizon a circle round the edge, north at the
-    // top and east on the left, as on a star chart held overhead; altitude falls off evenly from the
-    // middle (90°) to the edge (0°) (an equidistant fisheye). The sky is drawn into the six faces of a
-    // cube around the observer, then the circle is read out of the cube.
-    this.fisheye = false;
-    this.fishU = { tCube: { value: null }, uZen: { value: this.zen }, uNorth: { value: this.north }, uWest: { value: this.west }, uAsp: { value: 1 }, uR: { value: 0.9 }, uC: { value: new THREE.Vector2() } };
+    // Wide views (a field of view past 90°, up to the whole sky): a flat (perspective) picture can't
+    // reach 180° and stretches the edges without limit, so beyond 90° the sky is drawn into the six
+    // faces of a cube around the observer and read back out with a projection that bends from the
+    // perspective one (at 90°, so there is no jump) toward the stereographic one (by 180°): a point θ
+    // from the middle lands tan(θ/n) / tan(θmax/n) of the way to the top edge, n going 1 → 2. The
+    // stereographic projection keeps small shapes round (the Sun and Moon stay discs) while showing
+    // far more than a half of the sky: the fish-eye look.
+    this.fishU = { tCube: { value: null }, uF: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() }, uRt: { value: new THREE.Vector3() }, uAsp: { value: 1 }, uTmax: { value: 1 }, uN: { value: 1 } };
     this.fishQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.fishU, depthTest: false, depthWrite: false,
       vertexShader: /* glsl */`varying vec2 vN; void main() { vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: /* glsl */`
-        uniform samplerCube tCube; uniform vec3 uZen, uNorth, uWest; uniform float uAsp, uR; uniform vec2 uC;
+        uniform samplerCube tCube; uniform vec3 uF, uU, uRt; uniform float uAsp, uTmax, uN;
         varying vec2 vN;
         void main() {
-          vec2 p = vec2((vN.x - uC.x) * uAsp, vN.y - uC.y) / uR;
+          vec2 p = vec2(vN.x * uAsp, vN.y);          // in half-heights from the middle
           float r = length(p);
-          if (r > 1.0) {
-            float ring = 1.0 - smoothstep(0.0, 0.012, r - 1.0);   // the horizon, a faint ring
-            gl_FragColor = vec4(vec3(0.03, 0.035, 0.05) + ring * vec3(0.35, 0.33, 0.28), 1.0);
-            return;
-          }
-          float alt = (1.0 - r) * 1.5707963, az = atan(-p.x, p.y);   // north up, east left
-          vec3 d = uZen * sin(alt) + cos(alt) * (uNorth * cos(az) - uWest * sin(az));
+          float th = uN * atan(r * tan(uTmax / uN));  // the angle from the view's centre
+          if (th > 3.1415) { gl_FragColor = vec4(0.02, 0.025, 0.035, 1.0); return; }
+          vec2 q = r > 1e-6 ? p / r : vec2(0.0);
+          vec3 d = cos(th) * uF + sin(th) * (q.x * uRt + q.y * uU);
           gl_FragColor = textureCube(tCube, d);
         }`,
     }));
@@ -281,7 +280,7 @@ export class SkyView {
   followAlt() { return this.frameAlt(this.follow === 'Sun' ? this.sunAlt : this.moonAlt); }
   /** the same, for something at altitude `alt` */
   frameAlt(alt) {
-    const t = Math.tan(this.fov * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 }, h = Math.atan(f.hor * t) / RAD;
+    const t = Math.tan(Math.min(this.fov, 90) * RAD / 2), f = this.frame || { hor: 0.3, top: 0.6 }, h = Math.atan(f.hor * t) / RAD;
     // below the horizon the view goes down with it, the body sliding from where it sat on the horizon
     // to the middle of the view by 3h down (followed there too: see it through the Ground slider)
     if (alt < 0) return alt + h * Math.max(0, 1 + alt / (3 * h));
@@ -460,9 +459,9 @@ export class SkyView {
   /** draw into the rectangle `r` (CSS pixels from the canvas's top left) */
   render(renderer, stars, r, canvasH) {
     const cam = this.camera;
-    cam.fov = this.fov; cam.aspect = r.w / r.h; cam.updateProjectionMatrix();
+    cam.fov = Math.min(this.fov, 90); cam.aspect = r.w / r.h; cam.updateProjectionMatrix();   // wide: the cube is drawn, this camera only aims
     cam.position.set(0, 0, 0); cam.up.copy(this.zen);
-    cam.lookAt(this.dir(this.az === null ? this.followAlt() : this.alt, this.facing)); cam.updateMatrixWorld();
+    cam.lookAt(this.dir(Math.min(89.5, this.az === null ? this.followAlt() : this.alt), this.facing)); cam.updateMatrixWorld();   // (straight up: the up direction would be lost)
     this.quadU.uM.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
     // daylight: full above the horizon, gone once the Sun is 12° below (nautical twilight's end)
     // In an eclipse the daylight is what is left of the Sun: the eye hardly notices until most of it is
@@ -479,7 +478,7 @@ export class SkyView {
     // a sprite, flat to the screen, so it is only too large (1/cos θ), never stretched: scaled by cos θ.
     const fwd = cam.getWorldDirection(_f);
     const keepRound = (dir) => {
-      if (this.fisheye) return { c: 1, rad: null };   // drawn into the cube's faces, read out undistorted enough
+      if (this.fov > 90) return { c: 1, rad: null };   // wide: drawn into the cube's faces at their own (90°) fields
       const c = Math.max(0.2, fwd.dot(dir)), rad = _r.copy(fwd).addScaledVector(dir, -fwd.dot(dir));
       return { c, rad: rad.lengthSq() > 1e-12 ? rad.normalize() : null };
     };
@@ -510,7 +509,7 @@ export class SkyView {
     for (const k of ['position', 'aSize', 'aA']) g.attributes[k].needsUpdate = true;
     this.planetU.uPx.value = renderer.getPixelRatio();
 
-    if (this.fisheye) { this.renderFisheye(renderer, stars, r, canvasH, 1 - day); return; }
+    if (this.fov > 90) { this.renderWide(renderer, stars, r, canvasH, 1 - day); return; }
     renderer.setScissorTest(true);
     renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);
     renderer.setViewport(r.x, canvasH - r.y - r.h, r.w, r.h);
@@ -542,16 +541,14 @@ export class SkyView {
     return out;
   }
 
-  /** the circle in the panel (CSS px): centre and radius; fishArea (from the page) keeps it clear of the controls */
-  fishCircle(r) {
-    const a = this.fishArea || { top: 0, bottom: r.h };
-    const R = Math.max(60, Math.min(0.46 * r.w, (a.bottom - a.top) / 2));
-    return { x: r.w / 2, y: (a.top + a.bottom) / 2, R };
-  }
+  /** the wide projection's n (1 at 90°, 2 from 180°) and θmax (the angle to the top edge, radians) */
+  wideK() { return { n: 1 + Math.min(1, Math.max(0, (this.fov - 90) / 90)), tmax: this.fov / 2 * RAD }; }
 
-  renderFisheye(renderer, stars, r, canvasH, night) {
-    const C = this.fishCircle(r), Rpx = C.R, dpr = renderer.getPixelRatio();
-    const S = Math.min(2048, Math.max(256, Math.ceil(1.3 * 4 * Rpx * dpr / Math.PI / 128) * 128));   // about a cube pixel to a screen pixel
+  renderWide(renderer, stars, r, canvasH, night) {
+    const dpr = renderer.getPixelRatio(), { n, tmax } = this.wideK();
+    // cube faces about as sharp as the screen at its middle: there 1 radian is (h/2) / (n tan(θmax/n)) px
+    const pxPerRad = r.h / 2 / (n * Math.tan(tmax / n)) * dpr;
+    const S = Math.min(2048, Math.max(256, Math.ceil(2 * pxPerRad * 1.15 / 128) * 128));
     if (!this.cubeRT || this.cubeRT.width !== S) {
       if (this.cubeRT) this.cubeRT.dispose();
       this.cubeRT = new THREE.WebGLCubeRenderTarget(S, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -560,7 +557,7 @@ export class SkyView {
     const cc = this.cubeCam;
     if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
     cc.position.set(0, 0, 0); cc.updateMatrixWorld(true);
-    const prev = renderer.getRenderTarget(), auto = renderer.autoClear;
+    const prev = renderer.getRenderTarget();
     renderer.setScissorTest(false);
     for (let i = 0; i < 6; i++) {
       const cam = cc.children[i];
@@ -569,24 +566,29 @@ export class SkyView {
       this.quadU.uPass.value = 0; renderer.render(this.quadScene, this.quadCam);
       stars.renderSky(renderer, cam, S / dpr, night);
       renderer.render(this.scene, cam);
+      this.quadU.uPass.value = 1; this.quadU.uGround.value = this.ground ?? 1; renderer.render(this.quadScene, this.quadCam);
     }
-    renderer.setRenderTarget(prev); renderer.autoClear = auto;
+    renderer.setRenderTarget(prev);
     renderer.setScissorTest(true);
     renderer.setScissor(r.x, canvasH - r.y - r.h, r.w, r.h);
     renderer.setViewport(r.x, canvasH - r.y - r.h, r.w, r.h);
     renderer.clear();
-    this.fishU.tCube.value = this.cubeRT.texture; this.fishU.uAsp.value = r.w / r.h; this.fishU.uR.value = 2 * Rpx / r.h; this.fishU.uC.value.set(2 * C.x / r.w - 1, 1 - 2 * C.y / r.h);
+    const e = this.camera.matrixWorld.elements, U = this.fishU;
+    U.uRt.value.set(e[0], e[1], e[2]); U.uU.value.set(e[4], e[5], e[6]); U.uF.value.set(-e[8], -e[9], -e[10]);
+    U.tCube.value = this.cubeRT.texture; U.uAsp.value = r.w / r.h; U.uTmax.value = tmax; U.uN.value = n;
     renderer.render(this.fishScene, this.quadCam);
     renderer.setScissorTest(false);
   }
 
   /** screen position in the panel (CSS px) of a direction, or null if behind the camera */
   project(v, r) {
-    if (this.fisheye) {
-      const { alt, az } = this.altAz(v);
-      if (alt < -12) return null;
-      const C = this.fishCircle(r), R = C.R * (90 - alt) / 90, a = az * RAD;
-      return [C.x - R * Math.sin(a), C.y - R * Math.cos(a)];
+    if (this.fov > 90) {
+      const e = this.camera.matrixWorld.elements, { n, tmax } = this.wideK();
+      const f = -(v.x * e[8] + v.y * e[9] + v.z * e[10]), x = v.x * e[0] + v.y * e[1] + v.z * e[2], y = v.x * e[4] + v.y * e[5] + v.z * e[6];
+      const th = Math.atan2(Math.hypot(x, y), f);
+      if (th / n > 1.45) return null;   // too near straight behind
+      const rr = Math.tan(th / n) / Math.tan(tmax / n) * r.h / 2, h = Math.hypot(x, y) || 1;
+      return [r.w / 2 + rr * x / h, r.h / 2 - rr * y / h];
     }
     const p = v.clone().multiplyScalar(D).project(this.camera);
     if (p.z > 1 || p.z < -1) return null;

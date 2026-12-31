@@ -783,9 +783,6 @@ function renderSky() {
   top = Math.max(top, document.querySelector('header.time .date-row').getBoundingClientRect().bottom - cr.top);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   sky.frame = { hor: clamp(2 * (bottom - 64) / r.h - 1, 0, 0.9), top: clamp(1 - 2 * (top + 0.08 * r.h + 50) / r.h, 0.1, 0.9) };
-  // the whole sky's circle: from just under the top edge (room for N) to just above the place row
-  const pr = $('placeRow').getBoundingClientRect();
-  sky.fishArea = { top: 26, bottom: Math.min(bottom, pr.top - cr.top) - 26 };
   sky.show = { planets: state.show.planets, eqGrid: state.show.eqGrid, altGrid: state.show.altGrid, ecliptic: state.show.ecliptic };
   sky.refraction = state.show.refraction;
   Object.assign(sky.show, { sunPath: state.show.sunPath, moonPath: state.show.moonPath, analemma: state.show.analemma, moonNights: state.show.moonNights });
@@ -797,7 +794,7 @@ function renderSky() {
     el.style.display = inside ? '' : 'none';
     if (inside) el.style.transform = `translate(${p[0].toFixed(1)}px, ${(p[1] + dy).toFixed(1)}px) translate(-50%, -50%)`;
   };
-  for (const el of document.querySelectorAll('[data-az]')) sky.fisheye ? put(el, sky.dir(-5, +el.dataset.az)) : put(el, sky.dir(0, +el.dataset.az), 14);
+  for (const el of document.querySelectorAll('[data-az]')) put(el, sky.dir(0, +el.dataset.az), 14);
   const below = deg => 0.6 * deg / sky.fov * r.h + 14;
   put($('skyMoonLbl'), sky.moonAlt > -1 ? sky.moonDir : null, below(sky.moonDeg));
   put($('skySunLbl'), sky.sunAlt > -1 ? sky.sunDir : null, below(sky.sunDeg));
@@ -1603,15 +1600,12 @@ function setView(v) {
 }
 // the view from Earth zooms in until 2° fill the screen's height: close enough to see the Moon's
 // phase at its true size (half a degree), as through binoculars
-const SKY_FOV_MIN = 2;
+const SKY_FOV_MIN = 2, SKY_FOV_MAX = 200;   // and out to 200° (past 90°, a fish-eye: sky.js renderWide)
 function paintSky() {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-checked', b.dataset.view === state.view);
   for (const b of document.querySelectorAll('[data-place]')) b.setAttribute('aria-checked', b.dataset.place === sky.place);
   $('placeName').textContent = sky.place;
   $('skyFollow').setAttribute('aria-pressed', sky.az === null && sky.follow === 'Moon');
-  $('skyFollowSun').setAttribute('aria-pressed', !sky.fisheye && sky.az === null && sky.follow === 'Sun');
-  $('skyFollow').setAttribute('aria-pressed', !sky.fisheye && sky.az === null && sky.follow === 'Moon');
-  $('skyWhole').setAttribute('aria-pressed', sky.fisheye);
   skyNoteAt = 0; hudBoxes = null; wake();
 }
 function wireSky() {
@@ -1628,14 +1622,12 @@ function wireSky() {
   document.addEventListener('pointerdown', e => { if (!$('placeMenu').hidden && !e.target.closest('.place-pick')) placeMenu(false); }, true);
   // clicking the lit one again lets go: the view stays where it is, no longer turning with the body
   const follow = body => {
-    if (sky.fisheye) { sky.fisheye = false; sky.follow = body; sky.az = null; sky.alt = 20; paintSky(); wake(); return; }
     if (sky.az === null && sky.follow === body) { sky.alt = sky.followAlt(); sky.az = sky.facing; }
     else { sky.follow = body; sky.az = null; sky.alt = 20; }
     paintSky(); wake();
   };
   $('skyFollow').addEventListener('click', () => follow('Moon'));
   $('skyFollowSun').addEventListener('click', () => follow('Sun'));
-  $('skyWhole').addEventListener('click', () => { sky.fisheye = !sky.fisheye; paintSky(); wake(); });
   $('evBtn').addEventListener('click', () => openEvents($('evPanel').hidden));
   for (const b of document.querySelectorAll('[data-std]')) b.addEventListener('click', () => stdView(b.dataset.std));
   $('orthoBtn').addEventListener('click', () => setOrtho(!ortho));
@@ -1658,19 +1650,19 @@ function wireSky() {
     v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); press = pts.size === 1 ? [e.clientX, e.clientY] : null; });
   v.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
-    if (!p || sky.fisheye) return;   // the whole sky: nothing to turn or zoom
+    if (!p) return;
     if (pts.size === 2) {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
       p[0] = e.clientX; p[1] = e.clientY;
       const [c, d] = [...pts.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
-      if (d0 > 0 && d1 > 0) sky.fov = Math.min(110, Math.max(SKY_FOV_MIN, sky.fov * d0 / d1));
+      if (d0 > 0 && d1 > 0) sky.fov = Math.min(SKY_FOV_MAX, Math.max(SKY_FOV_MIN, sky.fov * d0 / d1));
       wake(); return;
     }
     const k = sky.fov / v.clientHeight, dx = e.clientX - p[0], dy = e.clientY - p[1];
     if (sky.az === null && Math.hypot(dx, dy) < 4) return;
     if (sky.az === null) { sky.az = sky.facing; sky.alt = sky.followAlt(); paintSky(); }
     sky.az = ((sky.az - dx * k) % 360 + 360) % 360;
-    sky.alt = Math.min(85, Math.max(-15, sky.alt + dy * k));
+    sky.alt = Math.min(90, Math.max(-15, sky.alt + dy * k));   // up to straight overhead
     p[0] = e.clientX; p[1] = e.clientY; wake();
   });
   // a click on the Moon shows or hides its phase; a click elsewhere in the sky hides it
@@ -1686,7 +1678,7 @@ function wireSky() {
     press = null;
   });
   for (const ev of ['pointerup', 'pointercancel']) v.addEventListener(ev, e => pts.delete(e.pointerId));
-  v.addEventListener('wheel', e => { e.preventDefault(); if (sky.fisheye) return; sky.fov = Math.min(110, Math.max(SKY_FOV_MIN, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
+  v.addEventListener('wheel', e => { e.preventDefault(); sky.fov = Math.min(SKY_FOV_MAX, Math.max(SKY_FOV_MIN, sky.fov * Math.exp(e.deltaY * 0.001))); wake(); }, { passive: false });
   try { let p = localStorage.getItem('solarSystem.place'); if (p === 'Reno') p = 'Middlegate'; if (PLACES[p]) sky.place = p; } catch {}   // (Reno became Middlegate)
   setView('space');
 }
@@ -2445,7 +2437,6 @@ function wire() {
       case 'f': case 'F': if (state.view === 'space') setSunFix(!sunFix); break;
       case 'p': case 'P': if (state.view === 'space') pinView(); break;
       case 'g': case 'G': if (state.view === 'space') setRide(!ride); break;
-      case 'w': case 'W': if (state.view === 'earth') { sky.fisheye = !sky.fisheye; paintSky(); } break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Escape':
         // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)

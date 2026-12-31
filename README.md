@@ -32,7 +32,7 @@ made or endorsed by the original author.
 - Ticks on Earth's orbit for perihelion, aphelion, the equinoxes and the solstices, and on the Moon's for perigee, apogee and the ascending and descending nodes (A.N, D.N) (`js/scene/orbits.js`).
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
 - Charts → Sea ice: the Arctic and the Antarctic from above, month by month (the monthly Earth maps), with each hemisphere's sea-ice extent through 2025 and 1980 from the NSIDC Sea Ice Index, Version 4 (G02135, doi:10.7265/a98x-0f50), via datahub.io/core/sea-ice-extent.
-- Whole sky (W) in the view from Earth: an equidistant fisheye looking straight up, the horizon round the edge (rendered through a cube map).
+- The view from Earth zooms out to 200°: past 90° a fish-eye (cube map read out with a perspective-to-stereographic projection).
 - A Ground slider in the view from Earth (solid to see-through, the horizon line kept).
 - A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
 - A Pin view (Views → Pin, P): the camera at the From Earth pin's foot, looking along its line, then riding with the Earth (Views → Ride with Earth, G).
