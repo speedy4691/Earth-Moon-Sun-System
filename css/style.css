@@ -763,3 +763,14 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 @media (max-width: 600px) { .chart-box canvas { height: 220px; } }
 #chartIce canvas { height: clamp(150px, 26vh, 230px); }
 #chartIce .chart-controls { margin: 6px 0 2px; }
+
+/* Snapshot: a kept picture of the view, in a window that stays */
+.snap { position: absolute; left: 16px; top: 190px; z-index: 30; width: 34vw; min-width: 200px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgb(0 0 0 / 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.snap.s1 { width: 24vw; } .snap.s3 { width: 50vw; }
+.snap-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; cursor: grab; touch-action: none; user-select: none; }
+.snap-title { flex: 1; font: 500 10px/1.2 var(--mono); letter-spacing: 0.06em; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snap-head button { border: 0; background: none; color: var(--text-2); font: 500 14px/1 var(--mono); width: 24px; height: 22px; cursor: pointer; }
+.snap-head button:hover { color: var(--text); }
+.snap img { display: block; width: 100%; height: auto; }
+.snap.folded img { display: none; } .snap.folded { width: auto; min-width: 180px; }
+@media (max-width: 520px) { .snap { width: 70vw; top: 120px; left: 8px; } .snap.s1 { width: 50vw; } .snap.s3 { width: 94vw; } }

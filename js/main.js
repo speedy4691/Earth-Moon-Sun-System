@@ -752,10 +752,60 @@ function frame(now) {
     glare.render(renderer);
   }
   renderSky();
+  snapStep();
 
   if (hudDirty || now - lastHud > 125) { lastHud = now; hudDirty = false; updateHud(); }
 }
 
+// ---------------------------------------------------------------- Snapshot
+// A picture of the view (the 3D or sky canvas, with the labels over it drawn in as text) kept in a
+// small window that stays while the view changes, to compare one moment with another. Taken at the
+// end of the next frame, right after drawing, while the canvas still holds the picture.
+let snapWant = false;
+function takeSnapshot() {
+  const cv = renderer.domElement, cr = cv.getBoundingClientRect(), dpr = renderer.getPixelRatio();
+  const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+  const g = out.getContext('2d'); g.drawImage(cv, 0, 0);
+  g.scale(cv.width / cr.width, cv.height / cr.height);
+  // the labels: every visible bit of text over the view, where it sits, in its colour and font
+  const roots = state.view === 'space' ? [$('labels')] : [$('skyView')];
+  for (const root of roots) for (const el of root.querySelectorAll('*')) {
+    const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent).join('').trim();
+    if (!own || !el.getClientRects().length) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || +cs.opacity === 0 || el.closest('[hidden]')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.right < cr.left || r.left > cr.right || r.bottom < cr.top || r.top > cr.bottom) continue;
+    g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    g.fillStyle = cs.color; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 3;
+    const text = cs.textTransform === 'uppercase' ? own.toUpperCase() : own;
+    const w = g.measureText(text).width, x = cs.textAlign === 'center' ? r.left + r.width / 2 - w / 2 : r.right - w - parseFloat(cs.paddingRight || 0);
+    g.fillText(text, Math.max(r.left, x) - cr.left, r.top + r.height / 2 - cr.top);
+  }
+  g.shadowBlur = 0;
+  const c = civil(new Date(state.simMs), true);
+  $('snapTitle').textContent = `${state.view === 'space' ? 'Space' : sky.place} · ${c.d} ${MON[c.m - 1]} ${yearText(c.y)} · ${$('clock').textContent}`;
+  $('snapImg').src = out.toDataURL('image/jpeg', 0.88);
+  const box = $('snap'); box.hidden = false; box.classList.remove('folded');
+}
+function snapStep() { if (snapWant) { snapWant = false; try { takeSnapshot(); } catch (e) { toast('Could not take the snapshot'); } } }
+$('snapBtn').addEventListener('click', () => { snapWant = true; wake(); });
+$('snapClose').addEventListener('click', () => { $('snap').hidden = true; });
+$('snapFold').addEventListener('click', () => $('snap').classList.toggle('folded'));
+$('snapSize').addEventListener('click', () => {
+  const b = $('snap'), n = b.classList.contains('s1') ? 2 : b.classList.contains('s3') ? 1 : 3;
+  b.classList.remove('s1', 's3'); if (n !== 2) b.classList.add('s' + n);
+});
+{ // dragged by its top bar
+  const head = $('snapHead'), box = $('snap'); let d = null;
+  head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const r = box.getBoundingClientRect(); d = [e.clientX - r.left, e.clientY - r.top]; head.setPointerCapture(e.pointerId); });
+  head.addEventListener('pointermove', e => {
+    if (!d) return;
+    box.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - d[0])) + 'px';
+    box.style.top = Math.max(0, Math.min(innerHeight - 30, e.clientY - d[1])) + 'px';
+  });
+  head.addEventListener('pointerup', () => { d = null; });
+}
 // ---------------------------------------------------------------- the view from Earth
 // state.view: 'space' (the 3D view) or 'earth' (the sky from a place, over the whole screen)
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -2512,6 +2562,7 @@ function wire() {
       case 'f': case 'F': if (state.view === 'space') setSunFix(!sunFix); break;
       case 'p': case 'P': if (state.view === 'space') pinView(); break;
       case 'g': case 'G': if (state.view === 'space') setRide(!ride); break;
+      case 'k': case 'K': snapWant = true; wake(); break;
       case 't': case 'T': setScale(scale.s < 0.5 ? 1 : 0); break;
       case 'Escape':
         // an open sheet first, then the settings (no zooming back out: the wheel and the views do that)

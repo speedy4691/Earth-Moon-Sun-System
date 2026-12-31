@@ -36,6 +36,7 @@ made or endorsed by the original author.
 - A Ground slider in the view from Earth (solid to see-through, the horizon line kept).
 - A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
 - Zenith over a day and Visible over a day (Show → View): cones around Earth's axis — the one the local vertical sweeps in a day, and the circumpolar (never sets) and never-rises edges for the place.
+- Snapshot (Snap tab, K): a picture of the view, labels included, kept in a small draggable window for comparison.
 - A Pin view (Views → Pin, P): the camera at the From Earth pin's foot, looking along its line, then riding with the Earth (Views → Ride with Earth, G).
 - Lagrange points L1–L5 of the Sun–Earth and Earth–Moon pairs (Show → View), from the restricted three-body problem at the moment shown, drawn at the display scale.
 - Names on the 3D Moon: seas, craters and mountains, and landing sites (`js/data/moon-features.js`; IAU names, positions approximate to about half a degree), more as you zoom in.
