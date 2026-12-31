@@ -698,6 +698,9 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 /* the cities' names on the 3D Earth (main.js paintCities) */
 #cityLbls, #moonLbls, #lagLbls { position: absolute; inset: 0; pointer-events: none; }
 .city-lbl { position: absolute; left: 0; top: 0; font: 500 10.5px/1 var(--mono); letter-spacing: 0.03em; color: rgb(255 238 200 / 0.92); text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; will-change: transform; }
+.cone-lbl { position: absolute; left: 0; top: 0; font: 600 10.5px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 3px #000; pointer-events: none; }
+.cone-lbl.up { color: rgb(160 192 255); } .cone-lbl.down { color: rgb(255 150 135); }
+.earth-view .cone-lbl { display: none; }
 .lag-lbl { position: absolute; left: 0; top: 0; font: 600 10.5px/1 var(--mono); letter-spacing: 0.03em; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 3px #000; pointer-events: none; will-change: transform; }
 .lag-lbl::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 4px 1px 0; vertical-align: middle; transform: rotate(45deg); border: 1.2px solid currentColor; }
 .lag-lbl.se { color: rgb(242 199 92); } .lag-lbl.em { color: rgb(205 212 228); }
