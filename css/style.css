@@ -803,3 +803,11 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 #skyPhone[aria-pressed="true"] { color: rgb(150 240 170); border-color: rgb(150 240 170 / 0.6); }
 .my-loc { border-bottom: 1px solid var(--line) !important; }
 @media (max-width: 520px) { .follow-pair #skyPhone::before { content: "📱 "; } .phone-bar span { display: none; } .phone-bar { top: 108px; } }
+.phone-cal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); }
+.pc-card { width: min(320px, 88vw); padding: 14px 16px 16px; background: var(--panel); border: 1px solid var(--line); text-align: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pc-fig { width: 100%; height: auto; }
+.pc-head { margin: 4px 0 6px; font: 600 12px/1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: rgb(150 240 170); }
+.pc-tx { margin: 0 0 10px; font: 400 14px/1.4 var(--serif, Georgia, serif); color: var(--text); }
+.pc-next { color: var(--text-2); font-size: 13px; }
+.pc-meter { height: 5px; background: var(--line); margin: 0 0 10px; }
+.pc-meter i { display: block; height: 100%; width: 0; background: rgb(150 240 170); transition: width 0.2s; }

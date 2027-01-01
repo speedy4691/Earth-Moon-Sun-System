@@ -873,6 +873,11 @@ function phoneAim(look, up) {
   const s = Math.sin(Math.abs(alt) * Math.PI / 180) * Math.sign(alt || 1);
   const e = look[0] - up[0] * s, n = look[1] - up[1] * s;
   let az = Math.atan2(e, n) * 180 / Math.PI;
+  if (phone.cal) {   // calibrating: how much the phone has turned, for the meter
+    const c = phone.cal;
+    if (c.az !== undefined) c.turn += Math.abs(((az - c.az + 540) % 360) - 180) + Math.abs(alt - c.alt);
+    c.az = az; c.alt = alt; paintCal();
+  }
   const decl = DECLINATION[sky.place] ?? phone.decl ?? 0;
   az = ((az + decl + phone.offset) % 360 + 360) % 360;
   // a little smoothing, round the circle for the azimuth
@@ -894,7 +899,7 @@ function phoneFromAngles(a, b, g) {
 }
 async function startPhone() {
   phone.az = null;
-  const done = how => { phone.on = true; phone.how = how; paintPhone(); toast('Point the phone at the sky. Align on the Sun or Moon if it is off.'); };
+  const done = how => { phone.on = true; phone.how = how; paintPhone(); if (!phone.calibrated) openCal(); };
   // Safari: permission first (from this tap)
   // (Safari asks the person; Chrome may answer at once, or not at all: after 2 s, carry on)
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -939,6 +944,37 @@ function paintPhone() {
   $('phoneBar').hidden = !phone.on || state.view !== 'earth';
   if (phone.on) { $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false); }
 }
+// Calibrate: a figure-8 wave resets the phone's own compass; a bar fills as the phone turns (about three
+// figure-8s' worth), then it closes by itself and suggests Align
+const CAL_TURN = 1400;   // degrees of turning, all told
+let calAnim = null;
+function openCal() {
+  phone.cal = { turn: 0 }; $('phoneCalBox').hidden = false; paintCal();
+  const path = $('pcPath'), ph = $('pcPhone'), L = path.getTotalLength(), t0 = performance.now();
+  cancelAnimationFrame(calAnim);
+  const step = now => {
+    if ($('phoneCalBox').hidden) return;
+    const s = ((now - t0) / 2600) % 1, p = path.getPointAtLength(s * L), q = path.getPointAtLength(((s + 0.01) % 1) * L);
+    const ang = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI;
+    ph.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${ang * 0.5})`);
+    calAnim = requestAnimationFrame(step);
+  };
+  calAnim = requestAnimationFrame(step);
+}
+function paintCal() {
+  if (!phone.cal) return;
+  const k = Math.min(1, phone.cal.turn / CAL_TURN);
+  $('pcBar').style.width = (k * 100).toFixed(0) + '%';
+  if (k >= 1 && !phone.cal.done) { phone.cal.done = true; setTimeout(() => closeCal(true), 600); }
+}
+function closeCal(full) {
+  $('phoneCalBox').hidden = true; cancelAnimationFrame(calAnim);
+  if (phone.cal && (full || phone.cal.turn > CAL_TURN * 0.5)) phone.calibrated = true;
+  phone.cal = null; phone.az = null;
+  toast('Now point at the Sun or the Moon, centre it, and tap Align');
+}
+$('pcDone').addEventListener('click', () => closeCal(false));
+$('phoneCal').addEventListener('click', openCal);
 /** Align: the phone is pointed at the real body: turn the readings so the view's middle is on it */
 function phoneAlign(body) {
   if (!phone.on || phone.az === null) return;
