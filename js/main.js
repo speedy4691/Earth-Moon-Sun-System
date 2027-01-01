@@ -51,7 +51,7 @@ const state = {
   calendar: 'greg',
   mode: 'simple',     // the Show panel: 'simple' (everyday switches) or 'advanced' (all; index.html marks the rest data-adv)
   sunMap: 0,   // the sunlight map on Earth: 0 off, 1 now, 2 averaged over 24 hours
-  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moon: true, zenith: false, visibleBand: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
+  show: { orbits: true, labels: true, orbitLabels: false, moons: true, axis: true, stars: true, milkyWay: true, boundaries: true, figures: true, planets: true, eqGrid: false, altGrid: false, ecliptic: false, equator: true, tropics: true, polar: true, terminator: true, refraction: true, pin: true, cityNames: true, clouds: true, lagrange: false, moon: true, zenith: false, visibleBand: false, seenDay: false, moonNames: true, moonSites: true, messier: false, solarSystem: false, starNames: true, sunPath: false, sunMarks: true, moonPath: false, analemma: false, moonNights: false, glare: true, cities: true },
   info: 'none',      // no info card or panel in this edition; 'card' or 'panel' here brings one back
   nightLight: 0,     // the Night sides slider: 0 real (black), 1 lit
   moonDark: 0,
@@ -1017,6 +1017,34 @@ function shapeCone(g, dec) {
   g.userData.dec = dec; g.userData.a = a;
 }
 const cones = new THREE.Group(); scene.add(cones);
+// Show → Background → Seen over a day: all of the sky the place sees in a day, horizon to horizon: a
+// shell at the cones' distance over every declination that ever rises there (all but the cap round
+// the far pole), with the horizon now, a great circle square to straight up, which sweeps over the
+// shell as Earth turns and covers it in a day.
+const seen = new THREE.Group(); cones.add(seen);
+const seenMat = new THREE.MeshBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
+const seenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.35 }));
+const seenHorizon = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xa8f5b4, transparent: true, opacity: 0.85 }));
+seen.add(seenRim, seenHorizon); seen.userData.lat = null;
+function shapeSeen(lat) {
+  if (seen.userData.lat === lat) return;
+  if (seen.userData.surf) { seen.remove(seen.userData.surf); seen.userData.surf.geometry.dispose(); }
+  // from the pole on the place's side to the never-rises edge (θ from the north pole, the cones' +Y)
+  const north = lat >= 0, t0 = north ? 0 : Math.abs(lat) * Math.PI / 180, t1 = north ? (180 - lat) * Math.PI / 180 : Math.PI;
+  const surf = new THREE.Mesh(new THREE.SphereGeometry(ZEN_L, 96, 48, 0, 2 * Math.PI, t0, t1 - t0), seenMat);
+  surf.renderOrder = 2; seen.add(surf); seen.userData.surf = surf;
+  const edge = north ? t1 : t0, rim = [];
+  for (let i = 0; i < 96; i++) { const f = i / 96 * 2 * Math.PI; rim.push(ZEN_L * Math.sin(edge) * Math.cos(f), ZEN_L * Math.cos(edge), ZEN_L * Math.sin(edge) * Math.sin(f)); }
+  seenRim.geometry.dispose(); seenRim.geometry = new THREE.BufferGeometry(); seenRim.geometry.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3));
+  seenRim.visible = Math.abs(lat) > 0.5;
+  seen.userData.lat = lat;
+}
+function placeSeenHorizon(up) {   // up: straight up at the place, in the cones' frame (unit)
+  const a = new THREE.Vector3(0, 1, 0).cross(up); if (a.lengthSq() < 1e-6) a.set(1, 0, 0); a.normalize();
+  const b = up.clone().cross(a), pts = [];
+  for (let i = 0; i < 96; i++) { const f = i / 96 * 2 * Math.PI; pts.push(a.clone().multiplyScalar(Math.cos(f) * ZEN_L).addScaledVector(b, Math.sin(f) * ZEN_L)); }
+  seenHorizon.geometry.setFromPoints(pts);
+}
 const zenith = makeCone(0x7fd6c8, 0.22), coneUp = makeCone(0x8fb4ff, 0.2), coneDown = makeCone(0xff8a7a, 0.2);
 const zenNow = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x9ff0e2, transparent: true, opacity: 0.8 }));
 zenith.add(zenNow); cones.add(zenith, coneUp, coneDown);
@@ -1024,15 +1052,17 @@ const _zq = new THREE.Quaternion(), _zy = new THREE.Vector3(0, 1, 0), _zo = new 
 function placeZenith() {
   const ev = bodies.views.Earth, on = state.view === 'space' && ev && ev.group.visible;
   zenith.visible = on && !!state.show.zenith; coneUp.visible = coneDown.visible = on && !!state.show.visibleBand;
-  cones.visible = zenith.visible || coneUp.visible;
+  seen.visible = on && !!state.show.seenDay;
+  cones.visible = zenith.visible || coneUp.visible || seen.visible;
   if (!cones.visible) { paintConeLabels(false); return; }
   const lat = PLACES[sky.place].lat, edge = Math.sign(lat || 1) * (90 - Math.abs(lat));
-  shapeCone(zenith, lat); shapeCone(coneUp, edge); shapeCone(coneDown, -edge);
+  shapeCone(zenith, lat); shapeCone(coneUp, edge); shapeCone(coneDown, -edge); shapeSeen(lat);
   const pole = sky.earthFixed(state.simMs)(90, 0).normalize();
   cones.position.copy(ev.group.position); cones.scale.setScalar(ev.R);
   cones.quaternion.copy(_zq.setFromUnitVectors(_zy, pole));
   // straight up at the place now, in the cones' own frame
   _zo.copy(sky.observer).normalize().applyQuaternion(_zq.clone().invert());
+  if (seen.visible) placeSeenHorizon(_zo.clone());
   zenNow.geometry.setFromPoints([new THREE.Vector3(), _zo.multiplyScalar(ZEN_L)]);
   cones.updateMatrixWorld(true);
   paintConeLabels(coneUp.visible);
