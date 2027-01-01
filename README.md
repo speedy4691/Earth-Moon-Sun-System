@@ -33,6 +33,7 @@ made or endorsed by the original author.
 - A search (`/`, or the magnifier in From Earth) for stars, constellations and Messier objects (`js/data/messier.js`, from d3-celestial's messier.json), and Messier markers (Background, Advanced).
 - Charts → Sea ice: the Arctic and the Antarctic from above, month by month (the monthly Earth maps), with each hemisphere's sea-ice extent through 2025 and 1980 from the NSIDC Sea Ice Index, Version 4 (G02135, doi:10.7265/a98x-0f50), via datahub.io/core/sea-ice-extent.
 - The view from Earth zooms out to 200°: past 90° a fish-eye (cube map read out with a perspective-to-stereographic projection).
+- Point phone (From Earth, on touch devices): the view follows the device (AbsoluteOrientationSensor, deviceorientationabsolute, or deviceorientation + webkitCompassHeading on iOS), corrected for magnetic declination, with Align on the Sun or Moon; and My location (geolocation).
 - A Ground slider in the view from Earth (solid to see-through, the horizon line kept).
 - A Clouds toggle (Show → On Earth): the clouds are one fixed picture, not live weather.
 - Zenith over a day and Visible over a day (Show → View): cones around Earth's axis — the one the local vertical sweeps in a day, and the circumpolar (never sets) and never-rises edges for the place.

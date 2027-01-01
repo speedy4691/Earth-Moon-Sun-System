@@ -8,7 +8,7 @@ import { DisplayScale, toScene } from './scene/scale.js';
 import { BodyViews, HIRES_PX } from './scene/bodies.js';
 import { Orbits } from './scene/orbits.js';
 import { Stars, Backdrop } from './scene/stars.js';
-import { SkyView, PLACES, phaseName } from './scene/sky.js';
+import { SkyView, PLACES, DECLINATION, phaseName } from './scene/sky.js';
 import { placeEvents, spaceEvents, SPACE_EVENTS } from './astro/almanac.js';
 import { STAR_NAMES } from './data/star-names.js';
 import { SunlightChart } from './ui/charts.js';
@@ -854,6 +854,127 @@ for (const h of document.querySelectorAll('.snap-edge')) {
   });
   head.addEventListener('pointerup', () => { d = null; });
 }
+// ---------------------------------------------------------------- Point phone
+// On a phone, the view from Earth can follow the way the phone points, as a sky-map app does: hold it
+// up and see what is that way. The phone's orientation comes from the browser: AbsoluteOrientationSensor
+// where there is one (Chrome on Android), else the deviceorientationabsolute event (other Android
+// browsers), else deviceorientation with webkitCompassHeading (Safari on iPhone, after asking). These
+// give directions from magnetic north: the place's magnetic declination turns them to true north, and
+// Align (point at the real Sun or Moon, tap it) takes out what is left, the compass's own error
+// included. The view looks out of the back of the phone, the screen's top as its up. A drag lets go.
+const phone = { on: false, sensor: null, offset: 0, az: null, alt: null, listen: null };
+const canPoint = () => 'DeviceOrientationEvent' in window || 'AbsoluteOrientationSensor' in window;
+/** the view's direction from look (out of the back) and screen-up, as east-north-up vectors */
+function phoneAim(look, up) {
+  const alt = Math.asin(Math.max(-1, Math.min(1, look[2]))) * 180 / Math.PI;
+  // the way faced: the look's level part, with the screen's top reversed blended in as the phone
+  // tips up (looking straight up, the top of the screen points away from the way you face)
+  const s = Math.sin(Math.abs(alt) * Math.PI / 180) * Math.sign(alt || 1);
+  const e = look[0] - up[0] * s, n = look[1] - up[1] * s;
+  let az = Math.atan2(e, n) * 180 / Math.PI;
+  const decl = DECLINATION[sky.place] ?? phone.decl ?? 0;
+  az = ((az + decl + phone.offset) % 360 + 360) % 360;
+  // a little smoothing, round the circle for the azimuth
+  if (phone.az === null) { phone.az = az; phone.alt = alt; }
+  else {
+    const k = 0.35, d = ((az - phone.az + 540) % 360) - 180;
+    phone.az = (phone.az + k * d + 360) % 360; phone.alt += k * (alt - phone.alt);
+  }
+  sky.az = phone.az; sky.alt = Math.max(-15, Math.min(90, phone.alt));
+  wake();
+}
+/** deviceorientation angles (W3C: R = Rz(α) Rx(β) Ry(γ), earth axes east, north, up) → aim */
+function phoneFromAngles(a, b, g) {
+  const r = Math.PI / 180, ca = Math.cos(a * r), sa = Math.sin(a * r), cb = Math.cos(b * r), sb = Math.sin(b * r), cg = Math.cos(g * r), sg = Math.sin(g * r);
+  const R = [[ca * cg - sa * sb * sg, -sa * cb, ca * sg + sa * sb * cg], [sa * cg + ca * sb * sg, ca * cb, sa * sg - ca * sb * cg], [-cb * sg, sb, cb * cg]];
+  const mul = v => [0, 1, 2].map(i => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
+  const th = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * r;
+  phoneAim(mul([0, 0, -1]), mul([Math.sin(th), Math.cos(th), 0]));
+}
+async function startPhone() {
+  phone.az = null;
+  const done = how => { phone.on = true; phone.how = how; paintPhone(); toast('Point the phone at the sky. Align on the Sun or Moon if it is off.'); };
+  // Safari: permission first (from this tap)
+  // (Safari asks the person; Chrome may answer at once, or not at all: after 2 s, carry on)
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    let r = 'granted';
+    try { r = await Promise.race([DeviceOrientationEvent.requestPermission(), new Promise(res => setTimeout(() => res('granted'), 2000))]); }
+    catch { r = 'denied'; }
+    if (r === 'denied') { toast('Motion and orientation access was not allowed'); return; }   // ('prompt': carry on, it may still come)
+  }
+  const useEvents = () => {
+    const onAbs = e => { if (e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma); };
+    const onRel = e => {
+      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) phoneFromAngles(360 - e.webkitCompassHeading, e.beta, e.gamma);
+      else if (e.absolute && e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma);
+    };
+    if ('ondeviceorientationabsolute' in window) { window.addEventListener('deviceorientationabsolute', onAbs); phone.listen = ['deviceorientationabsolute', onAbs]; }
+    else { window.addEventListener('deviceorientation', onRel); phone.listen = ['deviceorientation', onRel]; }
+    done('events');
+  };
+  if ('AbsoluteOrientationSensor' in window) {
+    try {
+      const s = new AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'screen' });
+      const q = new THREE.Quaternion();
+      s.addEventListener('reading', () => {
+        q.set(...s.quaternion);
+        const look = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+        phoneAim([look.x, look.y, look.z], [up.x, up.y, up.z]);
+      });
+      s.addEventListener('error', () => { s.stop(); phone.sensor = null; if (phone.on) useEvents(); });
+      s.start(); phone.sensor = s; done('sensor');
+      return;
+    } catch { /* no sensor, or not allowed: the events */ }
+  }
+  useEvents();
+}
+function stopPhone() {
+  if (phone.sensor) { phone.sensor.stop(); phone.sensor = null; }
+  if (phone.listen) { window.removeEventListener(...phone.listen); phone.listen = null; }
+  phone.on = false; paintPhone();
+}
+function paintPhone() {
+  $('skyPhone').setAttribute('aria-pressed', phone.on);
+  $('phoneBar').hidden = !phone.on || state.view !== 'earth';
+  if (phone.on) { $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false); }
+}
+/** Align: the phone is pointed at the real body: turn the readings so the view's middle is on it */
+function phoneAlign(body) {
+  if (!phone.on || phone.az === null) return;
+  const d = body === 'Sun' ? sky.sunDir : sky.moonDir, { alt, az } = sky.altAz(d);
+  if (alt < -1) { toast(`The ${body} is below the horizon`); return; }
+  phone.offset = ((phone.offset + (az - phone.az) + 540) % 360) - 180;
+  phone.az = null;
+  toast(`Aligned on the ${body} (${phone.offset >= 0 ? '+' : ''}${phone.offset.toFixed(0)}°)`);
+}
+$('skyPhone').hidden = !canPoint() || !matchMedia('(pointer: coarse)').matches;
+$('skyPhone').addEventListener('click', () => phone.on ? stopPhone() : startPhone());
+$('phoneAlignSun').addEventListener('click', () => phoneAlign('Sun'));
+$('phoneAlignMoon').addEventListener('click', () => phoneAlign('Moon'));
+$('phoneStop').addEventListener('click', stopPhone);
+
+// My location: the place from the phone's (or computer's) position, its time zone the device's own
+function useMyLocation() {
+  if (!navigator.geolocation) { toast('This browser can’t give a location'); return; }
+  toast('Finding your location…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    PLACES['My location'] = { lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+    // the declination: that of a preset place within about 800 km, else none (Align puts it right)
+    let best = null;
+    for (const [k, p] of Object.entries(PLACES)) {
+      if (k === 'My location' || DECLINATION[k] === undefined) continue;
+      const r = Math.PI / 180, d = 6371 * Math.acos(Math.min(1, Math.sin(lat * r) * Math.sin(p.lat * r) + Math.cos(lat * r) * Math.cos(p.lat * r) * Math.cos((lon - p.lon) * r)));
+      if (!best || d < best.d) best = { k, d };
+    }
+    phone.decl = best && best.d < 800 ? DECLINATION[best.k] : 0;
+    sky.place = 'My location'; hudDirty = true;
+    $('myLocBtn').querySelector('small').textContent = `${Math.abs(lat).toFixed(0)}° ${lat >= 0 ? 'N' : 'S'}`;
+    paintSky();
+    toast(`Here: ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}` + (phone.decl ? '' : ' (compass not corrected for magnetic north: use Align)'));
+  }, () => toast('Location not available or not allowed'), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+}
+$('myLocBtn').addEventListener('click', () => { $('placeMenu').hidden = true; useMyLocation(); });
 // ---------------------------------------------------------------- the view from Earth
 // state.view: 'space' (the 3D view) or 'earth' (the sky from a place, over the whole screen)
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1762,6 +1883,7 @@ function setView(v) {
   $('app').classList.toggle('earth-view', earth);
   $('skyView').hidden = !earth; $('placeRow').hidden = !earth; $('viewsBox').hidden = earth;
   if (typeof paintTrailBtn === 'function') paintTrailBtn();
+  if (typeof paintPhone === 'function') paintPhone();
   $('evBtn').title = earth ? 'Jump to rising, noon, setting or midnight of the Sun or Moon (E)' : 'Jump to an event: Moon phases, seasons, eclipses (E)';
   paintAxes();
   camera.updateProjectionMatrix();   // orthographic or not, as the space view had it
@@ -1795,6 +1917,7 @@ function wireSky() {
   document.addEventListener('pointerdown', e => { if (!$('placeMenu').hidden && !e.target.closest('.place-pick')) placeMenu(false); }, true);
   // clicking the lit one again lets go: the view stays where it is, no longer turning with the body
   const follow = body => {
+    if (phone.on) stopPhone();
     if (sky.az === null && sky.follow === body) { sky.alt = sky.followAlt(); sky.az = sky.facing; }
     else { sky.follow = body; sky.az = null; sky.alt = 20; }
     paintSky(); wake();
@@ -1833,6 +1956,7 @@ function wireSky() {
     }
     const k = sky.fov / v.clientHeight, dx = e.clientX - p[0], dy = e.clientY - p[1];
     if (sky.az === null && Math.hypot(dx, dy) < 4) return;
+    if (phone.on) { if (Math.hypot(dx, dy) < 12) return; stopPhone(); }   // a drag takes over from the phone
     if (sky.az === null) { sky.az = sky.facing; sky.alt = sky.followAlt(); paintSky(); }
     sky.az = ((sky.az - dx * k) % 360 + 360) % 360;
     sky.alt = Math.min(90, Math.max(-15, sky.alt + dy * k));   // up to straight overhead

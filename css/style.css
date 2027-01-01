@@ -793,3 +793,11 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .snap-edge.n::after, .snap-edge.s::after { left: 50%; width: 28px; margin-left: -14px; height: 3px; top: 3px; }
 .snap-edge.w::after, .snap-edge.e::after { top: 50%; height: 28px; margin-top: -14px; width: 3px; left: 3px; }
 .snap:hover .snap-edge::after { opacity: 1; }
+
+/* Point phone */
+.phone-bar { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border: 1px solid var(--line); font: 500 10px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); pointer-events: auto; white-space: nowrap; }
+.phone-bar span { color: rgb(150 240 170); }
+.phone-bar button { border: 1px solid var(--line); background: none; color: var(--text); font: inherit; padding: 4px 7px; cursor: pointer; }
+#skyPhone[aria-pressed="true"] { color: rgb(150 240 170); border-color: rgb(150 240 170 / 0.6); }
+.my-loc { border-bottom: 1px solid var(--line) !important; }
+@media (max-width: 520px) { .follow-pair #skyPhone::before { content: "📱 "; } .phone-bar span { display: none; } .phone-bar { top: 108px; } }

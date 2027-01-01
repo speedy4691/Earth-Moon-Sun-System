@@ -13,6 +13,9 @@ import * as THREE from '../../vendor/three.min.js';
 import { A, eqjToEcl } from '../astro/ephemeris.js';
 import { toScene } from './scale.js';
 
+// magnetic declination at each place (degrees, east positive), about 2026, for Point phone: a phone's
+// compass points to magnetic north. Approximate (a degree or two): Align in Point phone corrects the rest.
+export const DECLINATION = { 'Cape Town': -25.5, Nairobi: 0.5, Guangzhou: -3.5, 'São Paulo': -22, Middlegate: 12.5, Sydalen: 5, 'San Juan Island': 15.5 };
 export const PLACES = {
   'Cape Town': { lat: -33.925, lon: 18.424, tz: 'Africa/Johannesburg' },
   Nairobi: { lat: -1.286, lon: 36.817, tz: 'Africa/Nairobi' },
