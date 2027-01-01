@@ -244,7 +244,9 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 .viewbar-row .btn { padding: 7px 9px; font-size: 11px; background: var(--panel); }
 #placeRow .place-pick { flex: 1.15; }
 /* Follow Moon and Follow Sun, side by side in the other half of the row */
-.follow-pair { flex: 1; display: flex; gap: 4px; }
+.follow-pair { flex: 1; display: flex; gap: 4px; position: relative; }
+/* Phone sits on top of Follow Sun, out of the row, so the row never grows past the screen */
+.follow-pair #skyPhone { position: absolute; right: 0; bottom: calc(100% + 6px); flex: none; padding: 6px 12px; }
 .follow-pair .btn { flex: 1; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .follow-pair .btn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); }
 /* on phones, "Moon" and "Sun" alone, with a ◎ for following */
