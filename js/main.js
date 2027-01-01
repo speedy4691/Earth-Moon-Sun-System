@@ -747,6 +747,7 @@ function frame(now) {
   if (state.view === 'space') {
     backdrop.render(renderer);
     stars.render(renderer, camera, renderer.getPixelRatio());
+    renderSkyLayer();
     renderer.clearDepth();
     renderer.render(scene, camera);
     glare.render(renderer);
@@ -1021,11 +1022,33 @@ const cones = new THREE.Group(); scene.add(cones);
 // shell at the cones' distance over every declination that ever rises there (all but the cap round
 // the far pole), with the horizon now, a great circle square to straight up, which sweeps over the
 // shell as Earth turns and covers it in a day.
-const seen = new THREE.Group(); cones.add(seen);
-const seenMat = new THREE.MeshBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false });
-const seenGrid = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.28, depthWrite: false }));   // circles every 15° of declination and hour lines every 2 h, so the shell shows from inside it too
-const seenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.7 }));   // the never-rises edge
-const seenHorizon = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc8ffd0, transparent: true, opacity: 1 }));
+// These are drawn on the sky itself (skyScene: as far off as the stars, a camera that only turns), so a
+// direction reads the same from Earth's centre and from the pin; near Earth a shell a few radii out
+// would shift by up to asin(1/5) ≈ 11.5° as seen from the surface.
+const skyScene = new THREE.Scene(), skyCam = new THREE.PerspectiveCamera(), skyRoot = new THREE.Group();
+skyScene.add(skyRoot); skyRoot.scale.setScalar(50 / ZEN_L);   // 50 units out, inside any camera's far plane
+const seen = new THREE.Group(); skyRoot.add(seen);
+// the cones' circles on the sky: overhead (teal), never sets (blue), never rises (red)
+const skyCircle = color => { const l = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false })); skyRoot.add(l); return l; };
+const zenSky = skyCircle(0x7fd6c8), upSky = skyCircle(0x8fb4ff), downSky = skyCircle(0xff8a7a);
+function shapeSkyCircle(l, dec) {
+  if (l.userData.dec === dec) return;
+  const th = (90 - dec) * Math.PI / 180, pts = [];
+  for (let i = 0; i < 128; i++) { const f = i / 128 * 2 * Math.PI; pts.push(ZEN_L * Math.sin(th) * Math.cos(f), ZEN_L * Math.cos(th), ZEN_L * Math.sin(th) * Math.sin(f)); }
+  l.geometry.dispose(); l.geometry = new THREE.BufferGeometry(); l.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  l.userData.dec = dec;
+}
+/** the sky's own layer: after the stars, before the bodies */
+function renderSkyLayer() {
+  if (!skyRoot.visible) return;
+  skyCam.projectionMatrix.copy(camera.projectionMatrix); skyCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+  skyCam.position.set(0, 0, 0); skyCam.quaternion.copy(camera.quaternion); skyCam.updateMatrixWorld(true);
+  renderer.render(skyScene, skyCam);
+}
+const seenMat = new THREE.MeshBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+const seenGrid = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false }));   // circles every 15° of declination and hour lines every 2 h, so the shell shows from inside it too
+const seenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.7, depthTest: false }));   // the never-rises edge
+const seenHorizon = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc8ffd0, transparent: true, opacity: 1, depthTest: false }));
 seen.add(seenRim, seenHorizon, seenGrid); seen.userData.lat = null;
 function shapeSeen(lat) {
   if (seen.userData.lat === lat) return;
@@ -1062,13 +1085,16 @@ function placeZenith() {
   const ev = bodies.views.Earth, on = state.view === 'space' && ev && ev.group.visible;
   zenith.visible = on && !!state.show.zenith; coneUp.visible = coneDown.visible = on && !!state.show.visibleBand;
   seen.visible = on && !!state.show.seenDay;
-  cones.visible = zenith.visible || coneUp.visible || seen.visible;
-  if (!cones.visible) { paintConeLabels(false); return; }
+  zenSky.visible = zenith.visible; upSky.visible = downSky.visible = coneUp.visible;
+  skyRoot.visible = seen.visible || zenith.visible || coneUp.visible;
+  cones.visible = zenith.visible || coneUp.visible;
+  if (!skyRoot.visible) { paintConeLabels(false); return; }
   const lat = PLACES[sky.place].lat, edge = Math.sign(lat || 1) * (90 - Math.abs(lat));
   shapeCone(zenith, lat); shapeCone(coneUp, edge); shapeCone(coneDown, -edge); shapeSeen(lat);
+  shapeSkyCircle(zenSky, lat); shapeSkyCircle(upSky, edge); shapeSkyCircle(downSky, -edge);
   const pole = sky.earthFixed(state.simMs)(90, 0).normalize();
   cones.position.copy(ev.group.position); cones.scale.setScalar(ev.R);
-  cones.quaternion.copy(_zq.setFromUnitVectors(_zy, pole));
+  cones.quaternion.copy(_zq.setFromUnitVectors(_zy, pole)); skyRoot.quaternion.copy(_zq);
   // straight up at the place now, in the cones' own frame
   _zo.copy(sky.observer).normalize().applyQuaternion(_zq.clone().invert());
   if (seen.visible) placeSeenHorizon(_zo.clone());
