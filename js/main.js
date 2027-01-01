@@ -1022,10 +1022,11 @@ const cones = new THREE.Group(); scene.add(cones);
 // the far pole), with the horizon now, a great circle square to straight up, which sweeps over the
 // shell as Earth turns and covers it in a day.
 const seen = new THREE.Group(); cones.add(seen);
-const seenMat = new THREE.MeshBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
-const seenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.35 }));
-const seenHorizon = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xa8f5b4, transparent: true, opacity: 0.85 }));
-seen.add(seenRim, seenHorizon); seen.userData.lat = null;
+const seenMat = new THREE.MeshBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false });
+const seenGrid = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7fe08f, transparent: true, opacity: 0.28, depthWrite: false }));   // circles every 15° of declination and hour lines every 2 h, so the shell shows from inside it too
+const seenRim = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.7 }));   // the never-rises edge
+const seenHorizon = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc8ffd0, transparent: true, opacity: 1 }));
+seen.add(seenRim, seenHorizon, seenGrid); seen.userData.lat = null;
 function shapeSeen(lat) {
   if (seen.userData.lat === lat) return;
   if (seen.userData.surf) { seen.remove(seen.userData.surf); seen.userData.surf.geometry.dispose(); }
@@ -1037,6 +1038,14 @@ function shapeSeen(lat) {
   for (let i = 0; i < 96; i++) { const f = i / 96 * 2 * Math.PI; rim.push(ZEN_L * Math.sin(edge) * Math.cos(f), ZEN_L * Math.cos(edge), ZEN_L * Math.sin(edge) * Math.sin(f)); }
   seenRim.geometry.dispose(); seenRim.geometry = new THREE.BufferGeometry(); seenRim.geometry.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3));
   seenRim.visible = Math.abs(lat) > 0.5;
+  // the grid, over the shaded part only
+  const g = [], P = (th, f) => [ZEN_L * Math.sin(th) * Math.cos(f), ZEN_L * Math.cos(th), ZEN_L * Math.sin(th) * Math.sin(f)];
+  for (let d = -75; d <= 75; d += 15) {
+    const th = (90 - d) * Math.PI / 180; if (th < t0 || th > t1) continue;
+    for (let i = 0; i < 96; i++) g.push(...P(th, i / 96 * 2 * Math.PI), ...P(th, (i + 1) / 96 * 2 * Math.PI));
+  }
+  for (let h = 0; h < 12; h++) { const f = h / 12 * 2 * Math.PI; for (let i = 0; i < 48; i++) { const a0 = t0 + (t1 - t0) * i / 48, a1 = t0 + (t1 - t0) * (i + 1) / 48; g.push(...P(a0, f), ...P(a1, f)); } }
+  seenGrid.geometry.dispose(); seenGrid.geometry = new THREE.BufferGeometry(); seenGrid.geometry.setAttribute('position', new THREE.Float32BufferAttribute(g, 3));
   seen.userData.lat = lat;
 }
 function placeSeenHorizon(up) {   // up: straight up at the place, in the cones' frame (unit)
