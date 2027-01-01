@@ -861,44 +861,65 @@ for (const h of document.querySelectorAll('.snap-edge')) {
 // where there is one (Chrome on Android), else the deviceorientationabsolute event (other Android
 // browsers), else deviceorientation with webkitCompassHeading (Safari on iPhone, after asking). These
 // give directions from magnetic north: the place's magnetic declination turns them to true north, and
-// Align (point at the real Sun or Moon, tap it) takes out what is left, the compass's own error
-// included. The view looks out of the back of the phone, the screen's top as its up. A drag lets go.
-const phone = { on: false, sensor: null, offset: 0, az: null, alt: null, listen: null };
+// Align (point at the real Moon, when it is up, and tap) takes out what is left, the compass's own error
+// included. Never the Sun: no one should be told to aim at it. The view looks out of the back of the
+// phone, the screen's top as its up. A drag lets go.
+// Smoothing: a 1€ filter (Casiez, Roussel & Vogel, CHI 2012) on the look and up directions, with the
+// settings of Google's open-source Sky Map (v2, fused sensor path): the cutoff at rest from the Steady
+// ladder (0.6 Hz for high), rising by 1 Hz per radian/second of turning above a 0.03 rad/s noise floor,
+// the turning speed itself low-passed at 1 Hz. Held still it filters hard; swung about it keeps up.
+const phone = { on: false, sensor: null, offset: 0, az: null, alt: null, listen: null, f: null };
+const STEADY = [['low', 2.5], ['medium', 1.2], ['high', 0.6], ['very high', 0.3]];
+phone.steady = (() => { try { const v = +localStorage.getItem('solarSystem.phoneSteady'); return v >= 0 && v < 4 && localStorage.getItem('solarSystem.phoneSteady') !== null ? v : 2; } catch { return 2; } })();
+/** the 1€ filter over the look and up unit vectors; t in ms */
+function phoneFilter(look, up, t) {
+  const f = phone.f, nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // (restart after a gap, or on a jump of more than 90°, which no smoothing should crawl across)
+  if (!f || t - f.t > 1000 || t <= f.t - 1000 || f.L[0] * look[0] + f.L[1] * look[1] + f.L[2] * look[2] < 0) { phone.f = { t, L: look, U: up, rL: look, rU: up, w: [0, 0, 0], dt: 1 / 60 }; return phone.f; }
+  let dt = (t - f.t) / 1000; if (!(dt > 0)) dt = f.dt; f.t = t; f.dt = dt;
+  const alpha = fc => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
+  // the turning rate, as a vector (noise averages away), low-passed at 1 Hz
+  const a = cross(f.rL, look), b = cross(f.rU, up), aw = alpha(1);
+  for (let i = 0; i < 3; i++) f.w[i] += aw * ((a[i] + b[i]) / 2 / dt - f.w[i]);
+  f.rL = look; f.rU = up;
+  const cut = STEADY[phone.steady][1] + 1.0 * Math.max(0, Math.hypot(...f.w) - 0.03), k = alpha(cut);
+  f.L = nrm(f.L.map((v, i) => v + k * (look[i] - v)));
+  f.U = nrm(f.U.map((v, i) => v + k * (up[i] - v)));
+  return f;
+}
 const canPoint = () => 'DeviceOrientationEvent' in window || 'AbsoluteOrientationSensor' in window;
 /** the view's direction from look (out of the back) and screen-up, as east-north-up vectors */
-function phoneAim(look, up) {
+function phoneAim(rawLook, rawUp, t = performance.now()) {
+  if (phone.cal) {   // calibrating: how much the phone has turned (unsmoothed), for the meter
+    const c = phone.cal, L = rawLook;
+    if (c.L) c.turn += Math.acos(Math.max(-1, Math.min(1, c.L[0] * L[0] + c.L[1] * L[1] + c.L[2] * L[2]))) * 180 / Math.PI;
+    c.L = L; paintCal();
+  }
+  const { L: look, U: up } = phoneFilter(rawLook, rawUp, t);
   const alt = Math.asin(Math.max(-1, Math.min(1, look[2]))) * 180 / Math.PI;
   // the way faced: the look's level part, with the screen's top reversed blended in as the phone
   // tips up (looking straight up, the top of the screen points away from the way you face)
   const s = Math.sin(Math.abs(alt) * Math.PI / 180) * Math.sign(alt || 1);
   const e = look[0] - up[0] * s, n = look[1] - up[1] * s;
   let az = Math.atan2(e, n) * 180 / Math.PI;
-  if (phone.cal) {   // calibrating: how much the phone has turned, for the meter
-    const c = phone.cal;
-    if (c.az !== undefined) c.turn += Math.abs(((az - c.az + 540) % 360) - 180) + Math.abs(alt - c.alt);
-    c.az = az; c.alt = alt; paintCal();
-  }
   const decl = DECLINATION[sky.place] ?? phone.decl ?? 0;
   az = ((az + decl + phone.offset) % 360 + 360) % 360;
-  // a little smoothing, round the circle for the azimuth
-  if (phone.az === null) { phone.az = az; phone.alt = alt; }
-  else {
-    const k = 0.35, d = ((az - phone.az + 540) % 360) - 180;
-    phone.az = (phone.az + k * d + 360) % 360; phone.alt += k * (alt - phone.alt);
-  }
+  phone.az = az; phone.alt = alt;
+  if (!(t - (phone.moonT || 0) < 2000)) { phone.moonT = t; paintMoonAlign(); }
   sky.az = phone.az; sky.alt = Math.max(-15, Math.min(90, phone.alt));
   wake();
 }
 /** deviceorientation angles (W3C: R = Rz(α) Rx(β) Ry(γ), earth axes east, north, up) → aim */
-function phoneFromAngles(a, b, g) {
+function phoneFromAngles(a, b, g, t) {
   const r = Math.PI / 180, ca = Math.cos(a * r), sa = Math.sin(a * r), cb = Math.cos(b * r), sb = Math.sin(b * r), cg = Math.cos(g * r), sg = Math.sin(g * r);
   const R = [[ca * cg - sa * sb * sg, -sa * cb, ca * sg + sa * sb * cg], [sa * cg + ca * sb * sg, ca * cb, sa * sg - ca * sb * cg], [-cb * sg, sb, cb * cg]];
   const mul = v => [0, 1, 2].map(i => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
   const th = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * r;
-  phoneAim(mul([0, 0, -1]), mul([Math.sin(th), Math.cos(th), 0]));
+  phoneAim(mul([0, 0, -1]), mul([Math.sin(th), Math.cos(th), 0]), t);
 }
 async function startPhone() {
-  phone.az = null;
+  phone.az = null; phone.f = null;
   const done = how => { phone.on = true; phone.how = how; paintPhone(); if (!phone.calibrated) openCal(); };
   // Safari: permission first (from this tap)
   // (Safari asks the person; Chrome may answer at once, or not at all: after 2 s, carry on)
@@ -909,10 +930,10 @@ async function startPhone() {
     if (r === 'denied') { toast('Motion and orientation access was not allowed'); return; }   // ('prompt': carry on, it may still come)
   }
   const useEvents = () => {
-    const onAbs = e => { if (e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma); };
+    const onAbs = e => { if (e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma, e.timeStamp); };
     const onRel = e => {
-      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) phoneFromAngles(360 - e.webkitCompassHeading, e.beta, e.gamma);
-      else if (e.absolute && e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma);
+      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) phoneFromAngles(360 - e.webkitCompassHeading, e.beta, e.gamma, e.timeStamp);
+      else if (e.absolute && e.alpha !== null) phoneFromAngles(e.alpha, e.beta, e.gamma, e.timeStamp);
     };
     if ('ondeviceorientationabsolute' in window) { window.addEventListener('deviceorientationabsolute', onAbs); phone.listen = ['deviceorientationabsolute', onAbs]; }
     else { window.addEventListener('deviceorientation', onRel); phone.listen = ['deviceorientation', onRel]; }
@@ -920,12 +941,12 @@ async function startPhone() {
   };
   if ('AbsoluteOrientationSensor' in window) {
     try {
-      const s = new AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'screen' });
+      const s = new AbsoluteOrientationSensor({ frequency: 60, referenceFrame: 'screen' });
       const q = new THREE.Quaternion();
       s.addEventListener('reading', () => {
         q.set(...s.quaternion);
         const look = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-        phoneAim([look.x, look.y, look.z], [up.x, up.y, up.z]);
+        phoneAim([look.x, look.y, look.z], [up.x, up.y, up.z], s.timestamp);
       });
       s.addEventListener('error', () => { s.stop(); phone.sensor = null; if (phone.on) useEvents(); });
       s.start(); phone.sensor = s; done('sensor');
@@ -937,13 +958,20 @@ async function startPhone() {
 function stopPhone() {
   if (phone.sensor) { phone.sensor.stop(); phone.sensor = null; }
   if (phone.listen) { window.removeEventListener(...phone.listen); phone.listen = null; }
-  phone.on = false; paintPhone();
+  phone.on = false; paintPhone(); closeCal(false, true); closeMoon();
 }
 function paintPhone() {
   $('skyPhone').setAttribute('aria-pressed', phone.on);
   $('phoneBar').hidden = !phone.on || state.view !== 'earth';
   if (phone.on) { $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false); }
+  $('phoneSteady').textContent = 'Steady: ' + STEADY[phone.steady][0];
+  paintMoonAlign();
 }
+const moonUp = () => sky.altAz(sky.moonDir).alt > 3;
+function paintMoonAlign() { $('phoneAlignMoon').disabled = !moonUp(); }
+// the Moon step, after the figure-8, only when the Moon is up: a ring in the middle to put it in
+function openMoon() { if (phone.on && moonUp()) $('phoneMoonBox').hidden = false; }
+function closeMoon() { $('phoneMoonBox').hidden = true; }
 // Calibrate: a figure-8 wave resets the phone's own compass; a bar fills as the phone turns (about three
 // figure-8s' worth), then it closes by itself and suggests Align
 const CAL_TURN = 1400;   // degrees of turning, all told
@@ -967,26 +995,34 @@ function paintCal() {
   $('pcBar').style.width = (k * 100).toFixed(0) + '%';
   if (k >= 1 && !phone.cal.done) { phone.cal.done = true; setTimeout(() => closeCal(true), 600); }
 }
-function closeCal(full) {
+function closeCal(full, quiet) {
+  const was = !$('phoneCalBox').hidden;
   $('phoneCalBox').hidden = true; cancelAnimationFrame(calAnim);
   if (phone.cal && (full || phone.cal.turn > CAL_TURN * 0.5)) phone.calibrated = true;
-  phone.cal = null; phone.az = null;
-  toast('Now point at the Sun or the Moon, centre it, and tap Align');
+  phone.cal = null;
+  if (was && !quiet) openMoon();
 }
 $('pcDone').addEventListener('click', () => closeCal(false));
+$('pmSkip').addEventListener('click', closeMoon);
+$('pmAlign').addEventListener('click', () => { if (phoneAlign('Moon')) closeMoon(); });
+$('phoneSteady').addEventListener('click', () => {
+  phone.steady = (phone.steady + 1) % STEADY.length;
+  try { localStorage.setItem('solarSystem.phoneSteady', phone.steady); } catch {}
+  paintPhone();
+});
 $('phoneCal').addEventListener('click', openCal);
 /** Align: the phone is pointed at the real body: turn the readings so the view's middle is on it */
 function phoneAlign(body) {
-  if (!phone.on || phone.az === null) return;
-  const d = body === 'Sun' ? sky.sunDir : sky.moonDir, { alt, az } = sky.altAz(d);
-  if (alt < -1) { toast(`The ${body} is below the horizon`); return; }
+  if (!phone.on || phone.az === null) return false;
+  const { alt, az } = sky.altAz(sky.moonDir);
+  if (alt < 3) { toast('The Moon is below the horizon'); return false; }
   phone.offset = ((phone.offset + (az - phone.az) + 540) % 360) - 180;
-  phone.az = null;
-  toast(`Aligned on the ${body} (${phone.offset >= 0 ? '+' : ''}${phone.offset.toFixed(0)}°)`);
+  phone.az = null; phone.f = null;
+  toast(`Aligned on the Moon (${phone.offset >= 0 ? '+' : ''}${phone.offset.toFixed(0)}°)`);
+  return true;
 }
 $('skyPhone').hidden = !canPoint() || !matchMedia('(pointer: coarse)').matches;
 $('skyPhone').addEventListener('click', () => phone.on ? stopPhone() : startPhone());
-$('phoneAlignSun').addEventListener('click', () => phoneAlign('Sun'));
 $('phoneAlignMoon').addEventListener('click', () => phoneAlign('Moon'));
 $('phoneStop').addEventListener('click', stopPhone);
 
