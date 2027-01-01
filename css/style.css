@@ -803,6 +803,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: none; b
 #skyPhone[aria-pressed="true"] { color: rgb(150 240 170); border-color: rgb(150 240 170 / 0.6); }
 .my-loc { border-bottom: 1px solid var(--line) !important; }
 @media (max-width: 520px) { .follow-pair #skyPhone::before { content: "📱 "; } .phone-bar span { display: none; } .phone-bar { top: 108px; } }
+.phone-bar em { font-style: normal; color: var(--text-2); min-width: 3ch; }
 .phone-bar button:disabled { opacity: 0.35; cursor: default; }
 .phone-moon { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .pm-aim { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 2px solid rgb(150 240 170); border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); }

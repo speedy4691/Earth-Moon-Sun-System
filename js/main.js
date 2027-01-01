@@ -869,21 +869,27 @@ for (const h of document.querySelectorAll('.snap-edge')) {
 // ladder (0.6 Hz for high), rising by 1 Hz per radian/second of turning above a 0.03 rad/s noise floor,
 // the turning speed itself low-passed at 1 Hz. Held still it filters hard; swung about it keeps up.
 const phone = { on: false, sensor: null, offset: 0, az: null, alt: null, listen: null, f: null };
-const STEADY = [['low', 2.5], ['medium', 1.2], ['high', 0.6], ['very high', 0.3]];
-phone.steady = (() => { try { const v = +localStorage.getItem('solarSystem.phoneSteady'); return v >= 0 && v < 4 && localStorage.getItem('solarSystem.phoneSteady') !== null ? v : 2; } catch { return 2; } })();
+// 'light' is about what the view had before the 1€ filter (a fixed 4 Hz low-pass)
+const STEADY = [['light', 4, 0], ['low', 2.5, 1], ['medium', 1.2, 1], ['high', 0.6, 1], ['very high', 0.3, 1]];
+phone.steady = (() => { try { const v = +localStorage.getItem('solarSystem.phoneSteady2'); return v >= 0 && v < STEADY.length && localStorage.getItem('solarSystem.phoneSteady2') !== null ? v : 0; } catch { return 0; } })();
 /** the 1€ filter over the look and up unit vectors; t in ms */
-function phoneFilter(look, up, t) {
+function phoneFilter(look, up, tEv) {
+  // the page's own clock, not the event's timestamp (browsers differ in what they put there)
+  const t = performance.now();
+  phone.n = (phone.n || 0) + 1;
+  if (!phone.rateT) phone.rateT = t;
+  if (t - phone.rateT > 1000) { phone.rate = Math.round(phone.n * 1000 / (t - phone.rateT)); phone.n = 0; phone.rateT = t; paintRate(); }
   const f = phone.f, nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   // (restart after a gap, or on a jump of more than 90°, which no smoothing should crawl across)
   if (!f || t - f.t > 1000 || t <= f.t - 1000 || f.L[0] * look[0] + f.L[1] * look[1] + f.L[2] * look[2] < 0) { phone.f = { t, L: look, U: up, rL: look, rU: up, w: [0, 0, 0], dt: 1 / 60 }; return phone.f; }
-  let dt = (t - f.t) / 1000; if (!(dt > 0)) dt = f.dt; f.t = t; f.dt = dt;
+  let dt = (t - f.t) / 1000; if (!(dt > 0.002)) dt = f.dt; dt = Math.min(dt, 0.1); f.t = t; f.dt = dt;
   const alpha = fc => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
   // the turning rate, as a vector (noise averages away), low-passed at 1 Hz
   const a = cross(f.rL, look), b = cross(f.rU, up), aw = alpha(1);
   for (let i = 0; i < 3; i++) f.w[i] += aw * ((a[i] + b[i]) / 2 / dt - f.w[i]);
   f.rL = look; f.rU = up;
-  const cut = STEADY[phone.steady][1] + 1.0 * Math.max(0, Math.hypot(...f.w) - 0.03), k = alpha(cut);
+  const [, c0, beta] = STEADY[phone.steady], cut = c0 + beta * Math.max(0, Math.hypot(...f.w) - 0.03), k = alpha(cut);
   f.L = nrm(f.L.map((v, i) => v + k * (look[i] - v)));
   f.U = nrm(f.U.map((v, i) => v + k * (up[i] - v)));
   return f;
@@ -965,8 +971,10 @@ function paintPhone() {
   $('phoneBar').hidden = !phone.on || state.view !== 'earth';
   if (phone.on) { $('skyFollow').setAttribute('aria-pressed', false); $('skyFollowSun').setAttribute('aria-pressed', false); }
   $('phoneSteady').textContent = 'Steady: ' + STEADY[phone.steady][0];
+  paintRate();
   paintMoonAlign();
 }
+function paintRate() { $('phoneRate').textContent = phone.on && phone.rate ? phone.rate + '/s' : ''; }
 const moonUp = () => sky.altAz(sky.moonDir).alt > 3;
 function paintMoonAlign() { $('phoneAlignMoon').disabled = !moonUp(); }
 // the Moon step, after the figure-8, only when the Moon is up: a ring in the middle to put it in
@@ -1007,7 +1015,7 @@ $('pmSkip').addEventListener('click', closeMoon);
 $('pmAlign').addEventListener('click', () => { if (phoneAlign('Moon')) closeMoon(); });
 $('phoneSteady').addEventListener('click', () => {
   phone.steady = (phone.steady + 1) % STEADY.length;
-  try { localStorage.setItem('solarSystem.phoneSteady', phone.steady); } catch {}
+  try { localStorage.setItem('solarSystem.phoneSteady2', phone.steady); } catch {}
   paintPhone();
 });
 $('phoneCal').addEventListener('click', openCal);
